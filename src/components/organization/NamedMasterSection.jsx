@@ -98,15 +98,15 @@ export function NamedMasterSection({
     },
   })
 
-  if (!canView) {
+  if (!canView && !canCreate) {
     return null
   }
 
   const onCreate = (event) => {
     event.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed) {
-      setError(`${nameLabel} is required.`)
+    if (!trimmed || trimmed.length > 100) {
+      setError(`${nameLabel} is required and must be at most 100 characters.`)
       return
     }
     createMutation.mutate({ [nameField]: trimmed })
@@ -114,8 +114,8 @@ export function NamedMasterSection({
 
   const onSaveEdit = (id) => {
     const trimmed = editName.trim()
-    if (!trimmed) {
-      setError(`${nameLabel} is required.`)
+    if (!trimmed || trimmed.length > 100) {
+      setError(`${nameLabel} is required and must be at most 100 characters.`)
       return
     }
     updateMutation.mutate({ id, request: { [nameField]: trimmed } })
@@ -156,7 +156,8 @@ export function NamedMasterSection({
           </form>
         ) : null}
 
-        {listQuery.isLoading ? <LoadingBlock /> : null}
+        {!canView && <p className="hint">List access requires the corresponding view permission.</p>}
+          {listQuery.isLoading ? <LoadingBlock /> : null}
         {listQuery.isError ? (
           <ErrorState
             title={`Unable to load ${title.toLowerCase()}`}

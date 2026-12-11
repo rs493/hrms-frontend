@@ -4,11 +4,11 @@ import { useAuth } from '../auth/AuthContext'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { FormField } from '../components/ui/FormField'
-import { LoadingBlock } from '../components/ui/StateBlock'
+import { ErrorState, LoadingBlock } from '../components/ui/StateBlock'
 import { getErrorMessage } from '../utils/errors'
 
 export function LoginPage() {
-  const { login, isAuthenticated, bootstrapping } = useAuth()
+  const { login, isAuthenticated, bootstrapping, sessionError, refreshSession } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const from = location.state?.from ?? '/'
@@ -23,6 +23,10 @@ export function LoginPage() {
     return <LoadingBlock label="Checking session…" />
   }
 
+  if (sessionError) {
+    return <ErrorState title="Unable to verify session" description={sessionError} onRetry={refreshSession} />
+  }
+
   if (isAuthenticated) {
     return <Navigate to={from} replace />
   }
@@ -31,6 +35,7 @@ export function LoginPage() {
     event.preventDefault()
     const nextErrors = {}
     if (!email.trim()) nextErrors.email = 'Email is required.'
+    else if (email.trim().length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = 'Enter a valid work email.'
     if (!password) nextErrors.password = 'Password is required.'
     setFieldErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {

@@ -1,64 +1,142 @@
+
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
 import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+
+import {
+  activateEmployee,
   deactivateEmployee,
   getEmployee,
   getEmployeeManager,
 } from '../../api/employeeApi'
+
 import { useAuth } from '../../auth/AuthContext'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmployeeStatusBadge } from '../../components/ui/StatusBadge'
-import { ErrorState, LoadingBlock } from '../../components/ui/StateBlock'
+
+import {
+  ErrorState,
+  LoadingBlock,
+} from '../../components/ui/StateBlock'
+
 import { Permissions } from '../../types/permission'
+
 import {
   formatDate,
   formatDateTime,
   formatEmploymentType,
   fullName,
 } from '../../utils/format'
+
 import { getErrorMessage } from '../../utils/errors'
-import { ApiError } from '../../types/api'
+import { useOrganizationNames } from '../../hooks/useOrganizationNames'
+import { EmployeeAccountPanel } from '../../components/employees/EmployeeAccountPanel'
 
 export function EmployeeDetailPage() {
   const { employeeId } = useParams()
   const id = Number(employeeId)
-  const { can } = useAuth()
+
+  const validId = Number.isInteger(id) && id > 0
+
+  const { can, refreshSession } = useAuth()
+
+  const names = useOrganizationNames()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const [pendingAction, setPendingAction] = useState(null)
   const [actionError, setActionError] = useState(null)
+  const [actionSuccess, setActionSuccess] = useState(null)
+
+  // Retrieve employee details, linked user and assigned roles
 
   const employeeQuery = useQuery({
     queryKey: ['employees', id],
     queryFn: () => getEmployee(id),
-    enabled: Number.isFinite(id),
+    enabled: validId,
   })
+
+  // Retrieve reporting manager details
 
   const managerQuery = useQuery({
     queryKey: ['employees', id, 'manager'],
     queryFn: () => getEmployeeManager(id),
-    enabled: Number.isFinite(id) && Boolean(employeeQuery.data?.managerId),
+    enabled:
+      validId &&
+      Boolean(employeeQuery.data?.managerId),
     retry: false,
   })
 
-  const deactivateMutation = useMutation({
-    mutationFn: () => deactivateEmployee(id),
-    onSuccess: async () => {
-      setConfirmOpen(false)
-      await queryClient.invalidateQueries({ queryKey: ['employees'] })
-      await employeeQuery.refetch()
+  // Employee activation and deactivation
+
+  const statusMutation = useMutation({
+    mutationFn: action => {
+      if (action === 'activate') {
+        return activateEmployee(id)
+      }
+
+      if (action === 'deactivate') {
+        return deactivateEmployee(id)
+      }
+
+      throw new Error('Invalid employee status action.')
     },
-    onError: (error) => {
+
+    onSuccess: async (_data, action) => {
+      setPendingAction(null)
+      setActionError(null)
+
+      setActionSuccess(
+        action === 'activate'
+          ? 'Employee activated successfully.'
+          : 'Employee deactivated successfully.'
+      )
+
+      await queryClient.invalidateQueries({
+        queryKey: ['employees'],
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['manager-options'],
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['my-team'],
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['my-profile'],
+      })
+
+      await refreshSession()
+    },
+
+    onError: error => {
+      setPendingAction(null)
+      setActionSuccess(null)
       setActionError(getErrorMessage(error))
-      setConfirmOpen(false)
     },
   })
 
-  if (!Number.isFinite(id)) {
+  // Open the appropriate confirmation dialog
+
+  const openConfirmation = action => {
+    setActionError(null)
+    setActionSuccess(null)
+    setPendingAction(action)
+  }
+
+  // Validate employee ID
+
+  if (!validId) {
     return (
       <ErrorState
         title="Invalid employee"
@@ -67,9 +145,15 @@ export function EmployeeDetailPage() {
     )
   }
 
+  // Loading state
+
   if (employeeQuery.isLoading) {
-    return <LoadingBlock label="Loading employee…" />
+    return (
+      <LoadingBlock label="Loading employee…" />
+    )
   }
+
+  // Error state
 
   if (employeeQuery.isError || !employeeQuery.data) {
     return (
@@ -82,75 +166,164 @@ export function EmployeeDetailPage() {
   }
 
   const employee = employeeQuery.data
-  const managerError =
-    managerQuery.isError && managerQuery.error instanceof ApiError
-      ? managerQuery.error
-      : null
+
+  const canUpdateEmployee = can(
+    Permissions.EMPLOYEE_UPDATE
+  )
+
+  const isActive = employee.status === 'ACTIVE'
+  const isInactive = employee.status === 'INACTIVE'
 
   return (
     <div>
       <PageHeader
-        title={fullName(employee.firstName, employee.lastName)}
+        title={fullName(
+          employee.firstName,
+          employee.lastName
+        )}
         subtitle={`Employee code ${employee.employeeCode}`}
         actions={
           <>
-            <Link className="btn btn-secondary" to="/employees">
+            <Link
+              className="btn btn-secondary"
+              to="/employees"
+            >
               Back to list
             </Link>
-            {can(Permissions.EMPLOYEE_UPDATE) ? (
+
+            {/* Edit Employee */}
+
+            {canUpdateEmployee && (
               <Button
                 variant="secondary"
                 onClick={() =>
-                  navigate(`/employees/${employee.employeeId}/edit`)
+                  navigate(
+                    `/employees/${employee.employeeId}/edit`
+                  )
                 }
               >
                 Edit
               </Button>
-            ) : null}
-            {can(Permissions.EMPLOYEE_UPDATE) &&
-            employee.status === 'ACTIVE' ? (
-              <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+            )}
+
+            {/* Deactivate Employee */}
+
+            {canUpdateEmployee && isActive && (
+              <Button
+                variant="danger"
+                disabled={statusMutation.isPending}
+                onClick={() =>
+                  openConfirmation('deactivate')
+                }
+              >
                 Deactivate
               </Button>
-            ) : null}
+            )}
+
+            {/* Activate Employee */}
+
+            {canUpdateEmployee && isInactive && (
+              <Button
+                disabled={statusMutation.isPending}
+                onClick={() =>
+                  openConfirmation('activate')
+                }
+              >
+                Activate
+              </Button>
+            )}
           </>
         }
       />
 
-      {actionError ? <Alert variant="error">{actionError}</Alert> : null}
+      {/* Error Message */}
+
+      {actionError && (
+        <Alert variant="error">
+          {actionError}
+        </Alert>
+      )}
+
+      {/* Success Message */}
+
+      {actionSuccess && (
+        <Alert variant="success">
+          {actionSuccess}
+        </Alert>
+      )}
 
       <div className="panel">
+
+        {/* Employee Information */}
+
         <div className="panel-section">
-          <h2 className="section-title">Employee information</h2>
+          <h2 className="section-title">
+            Employee information
+          </h2>
+
           <dl className="meta-list">
             <dt>Status</dt>
             <dd>
-              <EmployeeStatusBadge status={employee.status} />
+              <EmployeeStatusBadge
+                status={employee.status}
+              />
             </dd>
+
             <dt>Employee ID</dt>
             <dd>{employee.employeeId}</dd>
+
             <dt>Employee code</dt>
             <dd>{employee.employeeCode}</dd>
+
+            <dt>First name</dt>
+            <dd>{employee.firstName}</dd>
+
+            <dt>Last name</dt>
+            <dd>{employee.lastName}</dd>
+
             <dt>Phone</dt>
-            <dd>{employee.phone}</dd>
+            <dd>{employee.phone ?? '—'}</dd>
+
             <dt>Employment type</dt>
-            <dd>{formatEmploymentType(employee.employmentType)}</dd>
+            <dd>
+              {formatEmploymentType(
+                employee.employmentType
+              )}
+            </dd>
+
             <dt>Joining date</dt>
-            <dd>{formatDate(employee.joiningDate)}</dd>
+            <dd>
+              {formatDate(employee.joiningDate)}
+            </dd>
           </dl>
         </div>
 
+        {/* Organization Information */}
+
         <div className="panel-section">
-          <h2 className="section-title">Organization</h2>
+          <h2 className="section-title">
+            Organization
+          </h2>
+
           <dl className="meta-list">
-            <dt>Department ID</dt>
-            <dd>{employee.departmentId ?? '—'}</dd>
-            <dt>Designation ID</dt>
-            <dd>{employee.designationId ?? '—'}</dd>
-            <dt>Location ID</dt>
-            <dd>{employee.locationId ?? '—'}</dd>
+            <dt>Department</dt>
+            <dd>
+              {names.department(employee.departmentId)}
+            </dd>
+
+            <dt>Designation</dt>
+            <dd>
+              {names.designation(employee.designationId)}
+            </dd>
+
+            <dt>Office location</dt>
+            <dd>
+              {names.location(employee.locationId)}
+            </dd>
+
             <dt>Shift ID</dt>
             <dd>{employee.shiftId ?? '—'}</dd>
+
             <dt>Manager</dt>
             <dd>
               {employee.managerId == null
@@ -160,34 +333,82 @@ export function EmployeeDetailPage() {
                   : managerQuery.data
                     ? `${managerQuery.data.employeeCode} — ${fullName(
                         managerQuery.data.firstName,
-                        managerQuery.data.lastName,
+                        managerQuery.data.lastName
                       )}`
-                    : managerError?.status === 404
-                      ? `Manager #${employee.managerId}`
-                      : `Manager #${employee.managerId}`}
+                    : `Manager #${employee.managerId}`}
             </dd>
           </dl>
         </div>
 
+        {/* Linked User Account and Assigned Roles */}
+
+        {can(Permissions.ROLE_MANAGE) && (
+          <div className="panel-section">
+            <h2 className="section-title">
+              Linked user and roles
+            </h2>
+
+            <EmployeeAccountPanel
+              key={employee.employeeId}
+              employee={employee}
+            />
+          </div>
+        )}
+
+        {/* Audit Information */}
+
         <div className="panel-section">
-          <h2 className="section-title">Audit</h2>
+          <h2 className="section-title">
+            Audit
+          </h2>
+
           <dl className="meta-list">
             <dt>Created</dt>
-            <dd>{formatDateTime(employee.createdAt)}</dd>
+            <dd>
+              {formatDateTime(employee.createdAt)}
+            </dd>
+
             <dt>Updated</dt>
-            <dd>{formatDateTime(employee.updatedAt)}</dd>
+            <dd>
+              {formatDateTime(employee.updatedAt)}
+            </dd>
           </dl>
         </div>
       </div>
 
+      {/* Activation and Deactivation Confirmation */}
+
       <ConfirmDialog
-        open={confirmOpen}
-        title="Deactivate employee"
-        message="Only ACTIVE employees can be deactivated. This does not delete the record."
-        confirmLabel="Deactivate"
-        loading={deactivateMutation.isPending}
-        onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => deactivateMutation.mutate()}
+        open={pendingAction !== null}
+        title={
+          pendingAction === 'activate'
+            ? 'Activate employee'
+            : 'Deactivate employee'
+        }
+        message={
+          pendingAction === 'activate'
+            ? 'Reactivate this employee and their linked user account? If the employee has previously completed account activation, they will be able to log in using their existing credentials. Previous reporting assignments will not be automatically restored.'
+            : 'Deactivate this employee and their linked user account, revoke all sessions, and remove reporting assignments from ACTIVE and INVITED direct reports. Records are retained.'
+        }
+        confirmLabel={
+          pendingAction === 'activate'
+            ? 'Activate'
+            : 'Deactivate'
+        }
+        loading={statusMutation.isPending}
+        onCancel={() => {
+          if (!statusMutation.isPending) {
+            setPendingAction(null)
+          }
+        }}
+        onConfirm={() => {
+          if (
+            pendingAction !== null &&
+            !statusMutation.isPending
+          ) {
+            statusMutation.mutate(pendingAction)
+          }
+        }}
       />
     </div>
   )

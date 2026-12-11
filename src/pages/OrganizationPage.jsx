@@ -18,10 +18,10 @@ import { Permissions } from '../types/permission'
 export function OrganizationPage() {
   const { can } = useAuth()
 
-  const canViewAny =
-    can(Permissions.DEPARTMENT_VIEW) ||
-    can(Permissions.DESIGNATION_VIEW) ||
-    can(Permissions.LOCATION_VIEW)
+  const canAccessAny =
+    can(Permissions.DEPARTMENT_VIEW) || can(Permissions.DEPARTMENT_CREATE) ||
+    can(Permissions.DESIGNATION_VIEW) || can(Permissions.DESIGNATION_CREATE) ||
+    can(Permissions.LOCATION_VIEW) || can(Permissions.LOCATION_CREATE)
 
   return (
     <div>
@@ -30,10 +30,9 @@ export function OrganizationPage() {
         subtitle="Manage departments, designations, and office locations."
       />
 
-      {!canViewAny ? (
+      {!canAccessAny ? (
         <Alert variant="error">
-          You do not have permission to view organization master data
-          (DEPARTMENT_VIEW, DESIGNATION_VIEW, or LOCATION_VIEW).
+          You do not have permission to view or create organization master data.
         </Alert>
       ) : null}
 
@@ -84,8 +83,7 @@ export function OrganizationPage() {
           <h2 className="section-title">Shifts</h2>
           <p className="hint">
             Shift master data belongs to the Attendance / Timesheets module and
-            is not managed here yet. Employee forms still accept an optional
-            numeric Shift ID.
+            is not managed here yet. Shift assignment remains read-only until that module is ready.
           </p>
         </div>
       </div>

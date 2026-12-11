@@ -1,13 +1,17 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
-import { LoadingBlock } from '../components/ui/StateBlock'
+import { ErrorState, LoadingBlock } from '../components/ui/StateBlock'
 
-export function ProtectedRoute({ permission, anyOf }) {
-  const { isAuthenticated, can, bootstrapping } = useAuth()
+export function ProtectedRoute({ permission, anyOf, allOf }) {
+  const { isAuthenticated, can, bootstrapping, sessionError, refreshSession, accessVersion } = useAuth()
   const location = useLocation()
 
   if (bootstrapping) {
     return <LoadingBlock label="Checking session…" />
+  }
+
+  if (sessionError) {
+    return <ErrorState title="Unable to verify session" description={sessionError} onRetry={refreshSession} />
   }
 
   if (!isAuthenticated) {
@@ -18,9 +22,13 @@ export function ProtectedRoute({ permission, anyOf }) {
     return <Navigate to="/forbidden" replace />
   }
 
+  if (allOf && !allOf.every((item) => can(item))) {
+    return <Navigate to="/forbidden" replace />
+  }
+
   if (anyOf && !anyOf.some((item) => can(item))) {
     return <Navigate to="/forbidden" replace />
   }
 
-  return <Outlet />
+  return <Outlet key={accessVersion} />
 }

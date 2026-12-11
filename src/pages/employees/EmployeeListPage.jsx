@@ -54,6 +54,7 @@ export function EmployeeListPage() {
     })
   }, [query.data, search, statusFilter])
 
+  const managerNames = new Map((query.data ?? []).map(item => [item.employeeId, fullName(item.firstName, item.lastName)]))
   return (
     <div>
       <PageHeader
@@ -134,7 +135,7 @@ export function EmployeeListPage() {
                   <th>Phone</th>
                   <th>Type</th>
                   <th>Status</th>
-                  <th>Manager ID</th>
+                  <th>Manager</th>
                   <th>Joining date</th>
                   <th>Actions</th>
                 </tr>
@@ -149,7 +150,7 @@ export function EmployeeListPage() {
                     <td>
                       <EmployeeStatusBadge status={employee.status} />
                     </td>
-                    <td>{employee.managerId ?? '—'}</td>
+                    <td>{employee.managerId == null ? '—' : managerNames.get(employee.managerId) ?? `#${employee.managerId}`}</td>
                     <td>{employee.joiningDate}</td>
                     <td>
                       <div className="inline-actions">

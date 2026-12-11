@@ -4,15 +4,25 @@ import { useAuth } from '../auth/AuthContext'
 import { canOnboardAnyRole } from '../auth/permissions'
 import { Permissions } from '../types/permission'
 import { formatRoleName } from '../utils/format'
+import { Alert } from '../components/ui/Alert'
+import { getErrorMessage } from '../utils/errors'
 import { Button } from '../components/ui/Button'
 
 export function AppLayout() {
-  const { user, logout, can } = useAuth()
+  const { user, logout, can, loggingOut } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState(null)
+  const onLogout = async () => {
+    setLogoutError(null)
+    try { await logout() } catch (error) { setLogoutError(getErrorMessage(error, "Logout failed. Please try again.")) }
+  }
 
   const items = useMemo(
     () => [
       { to: '/', label: 'Dashboard', visible: true },
+      { to: '/my-profile', label: 'My Profile', visible: !user?.roles.includes('SUPER_ADMIN') && can(Permissions.PROFILE_VIEW_SELF) },
+      { to: '/my-profile/edit', label: 'Edit My Profile', visible: !user?.roles.includes('SUPER_ADMIN') && !can(Permissions.PROFILE_VIEW_SELF) && can(Permissions.PROFILE_UPDATE_SELF) },
+      { to: '/my-team', label: 'My Team', visible: !user?.roles.includes('SUPER_ADMIN') && can(Permissions.TEAM_VIEW) },
       {
         to: '/employees',
         label: 'Employees',
@@ -27,9 +37,9 @@ export function AppLayout() {
         to: '/organization',
         label: 'Organization',
         visible:
-          can(Permissions.DEPARTMENT_VIEW) ||
-          can(Permissions.DESIGNATION_VIEW) ||
-          can(Permissions.LOCATION_VIEW),
+          can(Permissions.DEPARTMENT_VIEW) || can(Permissions.DEPARTMENT_CREATE) ||
+          can(Permissions.DESIGNATION_VIEW) || can(Permissions.DESIGNATION_CREATE) ||
+          can(Permissions.LOCATION_VIEW) || can(Permissions.LOCATION_CREATE),
       },
       {
         to: '/roles',
@@ -42,7 +52,7 @@ export function AppLayout() {
         visible: can(Permissions.ROLE_MANAGE),
       },
     ],
-    [can, user?.permissions],
+    [can, user?.permissions, user?.roles],
   )
 
   const closeSidebar = () => setSidebarOpen(false)
@@ -71,7 +81,7 @@ export function AppLayout() {
               {user?.roles.map(formatRoleName).join(', ')}
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={logout}>
+          <Button variant="secondary" size="sm" onClick={onLogout} loading={loggingOut}>
             Logout
           </Button>
         </div>
@@ -79,7 +89,7 @@ export function AppLayout() {
 
       <aside
         className={`app-sidebar ${sidebarOpen ? 'open' : ''}`}
-        aria-label="Main navigation"
+        aria-label="Main navigation" inert={loggingOut || undefined}
       >
         <div className="nav-section-label">Modules</div>
         <nav>
@@ -101,8 +111,9 @@ export function AppLayout() {
         </nav>
       </aside>
 
-      <main className="app-main">
+      <main className="app-main" inert={loggingOut || undefined}>
         <div className="page">
+          {logoutError ? <Alert variant="error">{logoutError} Your logout was not confirmed by the server.</Alert> : null}
           <Outlet />
         </div>
       </main>

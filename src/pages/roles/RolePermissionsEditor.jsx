@@ -8,10 +8,13 @@ import {
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ErrorState, LoadingBlock } from '../../components/ui/StateBlock'
+import { useAuth } from '../../auth/AuthContext'
 import { getErrorMessage } from '../../utils/errors'
 
 export function RolePermissionsEditor({ role }) {
   const queryClient = useQueryClient()
+  const { refreshSession } = useAuth()
+  const protectedRole = role.roleName === "SUPER_ADMIN"
   const [draftIds, setDraftIds] = useState(null)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
@@ -41,6 +44,7 @@ export function RolePermissionsEditor({ role }) {
       await queryClient.invalidateQueries({
         queryKey: ['roles', role.roleId, 'permissions'],
       })
+      await refreshSession()
     },
     onError: (err) => {
       setSuccess(null)
@@ -52,12 +56,12 @@ export function RolePermissionsEditor({ role }) {
     return <LoadingBlock label="Loading role permissions…" />
   }
 
-  if (rolePermissionsQuery.isError) {
+  if (rolePermissionsQuery.isError || allPermissionsQuery.isError) {
     return (
       <ErrorState
         title="Unable to load role permissions"
-        description={getErrorMessage(rolePermissionsQuery.error)}
-        onRetry={() => rolePermissionsQuery.refetch()}
+        description={getErrorMessage(rolePermissionsQuery.error || allPermissionsQuery.error)}
+        onRetry={() => { rolePermissionsQuery.refetch(); allPermissionsQuery.refetch() }}
       />
     )
   }
@@ -71,15 +75,8 @@ export function RolePermissionsEditor({ role }) {
         <div className="panel-section">
           <h2 className="section-title">Assigned permissions</h2>
           <p className="hint" style={{ marginBottom: '1rem' }}>
-            Saving replaces the complete permission set for this role.
+            {protectedRole ? "SUPER_ADMIN permissions are managed by the system." : "Saving replaces the complete permission set for this role."}
           </p>
-          {allPermissionsQuery.isError ? (
-            <ErrorState
-              title="Unable to load permissions"
-              description={getErrorMessage(allPermissionsQuery.error)}
-              onRetry={() => allPermissionsQuery.refetch()}
-            />
-          ) : null}
           <div className="chip-list" style={{ marginBottom: '1.25rem' }}>
             {(allPermissionsQuery.data ?? []).map((permission) => {
               const checked = selectedIds.includes(permission.permissionId)
@@ -92,6 +89,7 @@ export function RolePermissionsEditor({ role }) {
                   <input
                     type="checkbox"
                     checked={checked}
+                    disabled={protectedRole || saveMutation.isPending}
                     onChange={() => {
                       setDraftIds(
                         checked
@@ -110,6 +108,7 @@ export function RolePermissionsEditor({ role }) {
           </div>
           <Button
             loading={saveMutation.isPending}
+            disabled={protectedRole || draftIds === null || !rolePermissionsQuery.isSuccess || !allPermissionsQuery.isSuccess}
             onClick={() => saveMutation.mutate()}
           >
             Save permissions

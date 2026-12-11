@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listEmployees, updateEmployee } from '../../api/employeeApi'
-import {
-  listDepartments,
-  listDesignations,
-  listOfficeLocations,
-} from '../../api/organizationApi'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { updateEmployee } from '../../api/employeeApi'
+import { useEmployeeOptions } from '../../hooks/useEmployeeOptions'
+import { Permissions } from '../../types/permission'
 import {
   EmployeeFormFields,
   employeeToFormValues,
@@ -20,7 +17,10 @@ import {
 } from '../../hooks/useEmployeeFormSubmit'
 import { getErrorMessage } from '../../utils/errors'
 
+import { useAuth } from '../../auth/AuthContext'
+
 export function EmployeeEditForm({ employee }) {
+  const { can } = useAuth()
   const id = employee.employeeId
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -28,30 +28,15 @@ export function EmployeeEditForm({ employee }) {
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState(null)
 
-  const managersQuery = useQuery({
-    queryKey: ['employees'],
-    queryFn: listEmployees,
-  })
-
-  const departmentsQuery = useQuery({
-    queryKey: ['departments'],
-    queryFn: listDepartments,
-  })
-
-  const designationsQuery = useQuery({
-    queryKey: ['designations'],
-    queryFn: listDesignations,
-  })
-
-  const officeLocationsQuery = useQuery({
-    queryKey: ['office-locations'],
-    queryFn: listOfficeLocations,
-  })
+  const { managersQuery, departmentsQuery, designationsQuery, officeLocationsQuery } = useEmployeeOptions()
 
   const mutation = useMutation({
     mutationFn: (request) => updateEmployee(id, request),
     onSuccess: async (updated) => {
       await queryClient.invalidateQueries({ queryKey: ['employees'] })
+      await queryClient.invalidateQueries({ queryKey: ['manager-options'] })
+      await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
+      await queryClient.invalidateQueries({ queryKey: ['my-team'] })
       navigate(`/employees/${updated.employeeId}`)
     },
     onError: (err) => setError(getErrorMessage(err)),
@@ -99,6 +84,11 @@ export function EmployeeEditForm({ employee }) {
           designations={designationsQuery.data ?? []}
           officeLocations={officeLocationsQuery.data ?? []}
           departmentsLoading={departmentsQuery.isLoading}
+          departmentsDisabled={!can(Permissions.DEPARTMENT_VIEW) || departmentsQuery.isError}
+          designationsDisabled={!can(Permissions.DESIGNATION_VIEW) || designationsQuery.isError}
+          officeLocationsDisabled={!can(Permissions.LOCATION_VIEW) || officeLocationsQuery.isError}
+          managersDisabled={managersQuery.isLoading || managersQuery.isError}
+          managersError={managersQuery.isError ? getErrorMessage(managersQuery.error) : null}
           designationsLoading={designationsQuery.isLoading}
           officeLocationsLoading={officeLocationsQuery.isLoading}
           departmentsError={

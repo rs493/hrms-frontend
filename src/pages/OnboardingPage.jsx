@@ -1,13 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listEmployees } from '../api/employeeApi'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { onboard, resendInvite } from '../api/onboardingApi'
-import {
-  listDepartments,
-  listDesignations,
-  listOfficeLocations,
-} from '../api/organizationApi'
+import { useEmployeeOptions } from '../hooks/useEmployeeOptions'
+import { Permissions } from '../types/permission'
 import { useAuth } from '../auth/AuthContext'
 import { onboardingPermissionForRole } from '../auth/permissions'
 import {
@@ -54,31 +50,14 @@ export function OnboardingPage() {
       ? roleSelection
       : (availableRoles[0] ?? '')
 
-  const managersQuery = useQuery({
-    queryKey: ['employees'],
-    queryFn: listEmployees,
-  })
-
-  const departmentsQuery = useQuery({
-    queryKey: ['departments'],
-    queryFn: listDepartments,
-  })
-
-  const designationsQuery = useQuery({
-    queryKey: ['designations'],
-    queryFn: listDesignations,
-  })
-
-  const officeLocationsQuery = useQuery({
-    queryKey: ['office-locations'],
-    queryFn: listOfficeLocations,
-  })
+  const { managersQuery, departmentsQuery, designationsQuery, officeLocationsQuery } = useEmployeeOptions()
 
   const mutation = useMutation({
     mutationFn: onboard,
     onSuccess: async (response) => {
       setResult(response)
       await queryClient.invalidateQueries({ queryKey: ['employees'] })
+      await queryClient.invalidateQueries({ queryKey: ['manager-options'] })
       setValues(emptyEmployeeFormValues())
       setEmail('')
     },
@@ -91,10 +70,10 @@ export function OnboardingPage() {
       setResult(response)
       setError(null)
       await queryClient.invalidateQueries({ queryKey: ['employees'] })
+      await queryClient.invalidateQueries({ queryKey: ['manager-options'] })
     },
     onError: (err) => {
       setError(getErrorMessage(err))
-      setResult(null)
     },
   })
 
@@ -102,6 +81,7 @@ export function OnboardingPage() {
     event.preventDefault()
     const errors = validateEmployeeForm(values)
     if (!email.trim()) errors.email = 'Email is required.'
+    else if (email.trim().length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter a valid work email.'
     if (!role) errors.role = 'Role is required.'
     if (role === 'SUPER_ADMIN') {
       errors.role = 'SUPER_ADMIN cannot be created through onboarding.'
@@ -150,7 +130,7 @@ export function OnboardingPage() {
     <div>
       <PageHeader
         title="Onboarding"
-        subtitle="Creates an INVITED employee, INVITED user, assigns a role, and sends activation email."
+        subtitle="Creates an INVITED employee, INVITED user, assigns EMPLOYEE plus the selected role, and sends activation email."
       />
 
       {result ? (
@@ -159,7 +139,8 @@ export function OnboardingPage() {
           <EmployeeStatusBadge status={result.employeeStatus} /> · User{' '}
           <UserStatusBadge status={result.userStatus} /> · Role{' '}
           {formatRoleName(result.role)}.{' '}
-          <Link to={`/employees/${result.employeeId}`}>View employee</Link>
+          {can(Permissions.EMPLOYEE_VIEW) && <Link to={`/employees/${result.employeeId}`}>View employee</Link>}
+          {result.userId ? <span> · User ID: {result.userId}</span> : null}
           {result.userStatus === 'INVITED' && result.userId ? (
             <>
               {' '}
@@ -167,7 +148,7 @@ export function OnboardingPage() {
                 type="button"
                 variant="secondary"
                 loading={resendMutation.isPending}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || resendMutation.isPending}
                 onClick={() => resendMutation.mutate(result.userId)}
               >
                 Resend invite
@@ -188,6 +169,11 @@ export function OnboardingPage() {
           designations={designationsQuery.data ?? []}
           officeLocations={officeLocationsQuery.data ?? []}
           departmentsLoading={departmentsQuery.isLoading}
+          departmentsDisabled={!can(Permissions.DEPARTMENT_VIEW) || departmentsQuery.isError}
+          designationsDisabled={!can(Permissions.DESIGNATION_VIEW) || designationsQuery.isError}
+          officeLocationsDisabled={!can(Permissions.LOCATION_VIEW) || officeLocationsQuery.isError}
+          managersDisabled={managersQuery.isLoading || managersQuery.isError}
+          managersError={managersQuery.isError ? getErrorMessage(managersQuery.error) : null}
           designationsLoading={designationsQuery.isLoading}
           officeLocationsLoading={officeLocationsQuery.isLoading}
           departmentsError={
@@ -215,7 +201,7 @@ export function OnboardingPage() {
               : null
           }
           fieldErrors={fieldErrors}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || resendMutation.isPending}
         />
 
         <div className="panel-section">
@@ -232,7 +218,7 @@ export function OnboardingPage() {
                 type="email"
                 className="input"
                 value={email}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || resendMutation.isPending}
                 onChange={(event) => setEmail(event.target.value)}
               />
             </FormField>
@@ -241,13 +227,13 @@ export function OnboardingPage() {
               htmlFor="role"
               required
               error={fieldErrors.role}
-              hint="SUPER_ADMIN is not available through onboarding."
+              hint="EMPLOYEE is assigned automatically. SUPER_ADMIN is not available."
             >
               <select
                 id="role"
                 className="select"
                 value={role}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || resendMutation.isPending}
                 onChange={(event) => setRoleSelection(event.target.value)}
               >
                 {availableRoles.map((candidate) => (
@@ -262,7 +248,7 @@ export function OnboardingPage() {
 
         <div className="panel-section">
           <div className="inline-actions">
-            <Button type="submit" loading={mutation.isPending}>
+            <Button type="submit" loading={mutation.isPending} disabled={resendMutation.isPending}>
               Start onboarding
             </Button>
           </div>

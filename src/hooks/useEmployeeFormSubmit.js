@@ -40,5 +40,9 @@ export function validateEmployeeForm(values) {
     }
   }
 
+  for (const [key, max] of Object.entries({ employeeCode: 30, firstName: 100, lastName: 100, phone: 20 })) {
+    if (values[key].trim().length > max) errors[key] = `Maximum ${max} characters.`
+  }
+
   return errors
 }

@@ -93,7 +93,7 @@ export function OfficeLocationSection() {
     },
   })
 
-  if (!canView) {
+  if (!canView && !canCreate) {
     return null
   }
 
@@ -101,12 +101,12 @@ export function OfficeLocationSection() {
     event.preventDefault()
     const trimmedName = locationName.trim()
     const trimmedAddress = address.trim()
-    if (!trimmedName) {
-      setError('Location name is required.')
+    if (!trimmedName || trimmedName.length > 100) {
+      setError('Location name is required and must be at most 100 characters.')
       return
     }
-    if (!trimmedAddress) {
-      setError('Address is required.')
+    if (!trimmedAddress || trimmedAddress.length > 255) {
+      setError('Address is required and must be at most 255 characters.')
       return
     }
     createMutation.mutate({
@@ -118,12 +118,12 @@ export function OfficeLocationSection() {
   const onSaveEdit = (id) => {
     const trimmedName = editName.trim()
     const trimmedAddress = editAddress.trim()
-    if (!trimmedName) {
-      setError('Location name is required.')
+    if (!trimmedName || trimmedName.length > 100) {
+      setError('Location name is required and must be at most 100 characters.')
       return
     }
-    if (!trimmedAddress) {
-      setError('Address is required.')
+    if (!trimmedAddress || trimmedAddress.length > 255) {
+      setError('Address is required and must be at most 255 characters.')
       return
     }
     updateMutation.mutate({
@@ -187,7 +187,8 @@ export function OfficeLocationSection() {
           </form>
         ) : null}
 
-        {listQuery.isLoading ? <LoadingBlock /> : null}
+        {!canView && <p className="hint">List access requires the corresponding view permission.</p>}
+          {listQuery.isLoading ? <LoadingBlock /> : null}
         {listQuery.isError ? (
           <ErrorState
             title="Unable to load office locations"

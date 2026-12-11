@@ -39,6 +39,11 @@ export function EmployeeFormFields({
   departments = [],
   designations = [],
   officeLocations = [],
+  departmentsDisabled = false,
+  designationsDisabled = false,
+  officeLocationsDisabled = false,
+  managersDisabled = false,
+  managersError = null,
   departmentsLoading = false,
   designationsLoading = false,
   officeLocationsLoading = false,
@@ -162,9 +167,7 @@ export function EmployeeFormFields({
       <div className="panel-section">
         <h2 className="section-title">Organization</h2>
         <p className="hint" style={{ marginBottom: '1rem' }}>
-          Department, designation, and office location are optional. Shift still
-          uses a numeric ID until the Attendance module provides shift master
-          data.
+          Department, designation, and office location are optional. Shift assignment will be enabled after Shift Management is implemented.
         </p>
         <div className="form-grid">
           <FormField
@@ -175,7 +178,7 @@ export function EmployeeFormFields({
                 ? departmentsError
                 : departmentsLoading
                   ? 'Loading departments…'
-                  : 'Optional'
+                  : departmentsDisabled ? 'Department options unavailable' : 'Optional'
             }
             error={fieldErrors.departmentId}
           >
@@ -183,10 +186,11 @@ export function EmployeeFormFields({
               id="departmentId"
               className="select"
               value={values.departmentId}
-              disabled={disabled || departmentsLoading}
+              disabled={disabled || departmentsLoading || departmentsDisabled}
               onChange={(event) => update({ departmentId: event.target.value })}
             >
               <option value="">Select Department</option>
+              {values.departmentId && !departments.some(item => String(item.departmentId) === values.departmentId) && <option value={values.departmentId}>Current department #{values.departmentId}</option>}
               {departments.map((department) => (
                 <option
                   key={department.departmentId}
@@ -205,7 +209,7 @@ export function EmployeeFormFields({
                 ? designationsError
                 : designationsLoading
                   ? 'Loading designations…'
-                  : 'Optional'
+                  : designationsDisabled ? 'Designation options unavailable' : 'Optional'
             }
             error={fieldErrors.designationId}
           >
@@ -213,12 +217,13 @@ export function EmployeeFormFields({
               id="designationId"
               className="select"
               value={values.designationId}
-              disabled={disabled || designationsLoading}
+              disabled={disabled || designationsLoading || designationsDisabled}
               onChange={(event) =>
                 update({ designationId: event.target.value })
               }
             >
               <option value="">Select Designation</option>
+              {values.designationId && !designations.some(item => String(item.designationId) === values.designationId) && <option value={values.designationId}>Current designation #{values.designationId}</option>}
               {designations.map((designation) => (
                 <option
                   key={designation.designationId}
@@ -237,7 +242,7 @@ export function EmployeeFormFields({
                 ? officeLocationsError
                 : officeLocationsLoading
                   ? 'Loading office locations…'
-                  : 'Optional'
+                  : officeLocationsDisabled ? 'Location options unavailable' : 'Optional'
             }
             error={fieldErrors.locationId}
           >
@@ -245,10 +250,11 @@ export function EmployeeFormFields({
               id="locationId"
               className="select"
               value={values.locationId}
-              disabled={disabled || officeLocationsLoading}
+              disabled={disabled || officeLocationsLoading || officeLocationsDisabled}
               onChange={(event) => update({ locationId: event.target.value })}
             >
               <option value="">Select Office Location</option>
+              {values.locationId && !officeLocations.some(item => String(item.locationId) === values.locationId) && <option value={values.locationId}>Current location #{values.locationId}</option>}
               {officeLocations.map((location) => (
                 <option key={location.locationId} value={location.locationId}>
                   {location.locationName}
@@ -256,30 +262,32 @@ export function EmployeeFormFields({
               ))}
             </select>
           </FormField>
-          <FormField label="Shift ID" htmlFor="shiftId" hint="Optional">
+          <FormField label="Shift ID" htmlFor="shiftId" hint="Read-only until Shift Management">
             <input
               id="shiftId"
               className="input"
               inputMode="numeric"
               value={values.shiftId}
-              disabled={disabled}
+              disabled
               onChange={(event) => update({ shiftId: event.target.value })}
             />
           </FormField>
           <FormField
             label="Manager"
             htmlFor="managerId"
-            hint="Reporting manager (organizational relationship)"
+            hint={managersError || "Only active, eligible reporting managers are listed."}
+            error={fieldErrors.managerId}
             className="full"
           >
             <select
               id="managerId"
               className="select"
               value={values.managerId}
-              disabled={disabled}
+              disabled={disabled || managersDisabled}
               onChange={(event) => update({ managerId: event.target.value })}
             >
               <option value="">No manager</option>
+              {values.managerId && !managers.some(item => String(item.employeeId) === values.managerId) && <option value={values.managerId}>Current manager #{values.managerId} (unavailable)</option>}
               {managers.map((manager) => (
                 <option key={manager.employeeId} value={manager.employeeId}>
                   {manager.employeeCode} —{' '}

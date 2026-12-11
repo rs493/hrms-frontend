@@ -15,6 +15,7 @@ import {
   ErrorState,
   LoadingBlock,
 } from '../components/ui/StateBlock'
+import { Permissions } from '../types/permission'
 import { formatDateTime } from '../utils/format'
 import { getErrorMessage } from '../utils/errors'
 
@@ -138,6 +139,7 @@ export function PermissionsPage() {
                         <Button
                           variant="danger"
                           size="sm"
+                          disabled={Object.values(Permissions).includes(permission.permissionCode) || deleteMutation.isPending}
                           onClick={() =>
                             setPendingDeleteId(permission.permissionId)
                           }
@@ -157,7 +159,7 @@ export function PermissionsPage() {
       <ConfirmDialog
         open={pendingDeleteId != null}
         title="Delete permission"
-        message="Delete this permission? Roles that still reference it may reject the delete."
+        message="Only custom, unassigned permissions can be deleted."
         confirmLabel="Delete"
         loading={deleteMutation.isPending}
         onCancel={() => setPendingDeleteId(null)}

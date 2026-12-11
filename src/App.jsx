@@ -6,8 +6,8 @@ import { AppRoutes } from './routes/AppRoutes'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
+      refetchOnWindowFocus: true,
+      retry: (count, error) => count < 1 && ![400, 401, 403, 404, 409].includes(error?.status),
     },
   },
 })

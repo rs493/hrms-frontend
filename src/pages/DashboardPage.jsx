@@ -59,6 +59,9 @@ export function DashboardPage() {
         <div className="panel-section">
           <h2 className="section-title">Available actions</h2>
           <div className="inline-actions">
+            {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.PROFILE_VIEW_SELF) && <Link className="btn btn-secondary" to="/my-profile">My Profile</Link>}
+            {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.PROFILE_UPDATE_SELF) && <Link className="btn btn-secondary" to="/my-profile/edit">Edit My Profile</Link>}
+            {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.TEAM_VIEW) && <Link className="btn btn-secondary" to="/my-team">My Team</Link>}
             {canViewEmployees ? (
               <Link className="btn btn-secondary" to="/employees">
                 View employees

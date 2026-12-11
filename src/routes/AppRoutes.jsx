@@ -17,6 +17,7 @@ import { OrganizationPage } from '../pages/OrganizationPage'
 import { PermissionsPage } from '../pages/PermissionsPage'
 import { RoleDetailPage } from '../pages/roles/RoleDetailPage'
 import { RolesPage } from '../pages/roles/RolesPage'
+import { MyProfilePage, EditMyProfilePage, MyTeamPage, MyTeamMemberPage } from '../pages/employees/EmployeeSelfServicePages'
 
 function OnboardingRoute() {
   const { user } = useAuth()
@@ -36,6 +37,16 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="forbidden" element={<ForbiddenPage />} />
+          <Route element={<ProtectedRoute permission={Permissions.PROFILE_VIEW_SELF} />}>
+            <Route path="my-profile" element={<MyProfilePage />} />
+          </Route>
+          <Route element={<ProtectedRoute permission={Permissions.PROFILE_UPDATE_SELF} />}>
+            <Route path="my-profile/edit" element={<EditMyProfilePage />} />
+          </Route>
+          <Route element={<ProtectedRoute permission={Permissions.TEAM_VIEW} />}>
+            <Route path="my-team" element={<MyTeamPage />} />
+            <Route path="my-team/:employeeId" element={<MyTeamMemberPage />} />
+          </Route>
 
           <Route
             element={
@@ -47,7 +58,7 @@ export function AppRoutes() {
 
           <Route
             element={
-              <ProtectedRoute permission={Permissions.EMPLOYEE_UPDATE} />
+              <ProtectedRoute allOf={[Permissions.EMPLOYEE_VIEW, Permissions.EMPLOYEE_UPDATE]} />
             }
           >
             <Route
@@ -73,8 +84,11 @@ export function AppRoutes() {
               <ProtectedRoute
                 anyOf={[
                   Permissions.DEPARTMENT_VIEW,
+                  Permissions.DEPARTMENT_CREATE,
                   Permissions.DESIGNATION_VIEW,
+                  Permissions.DESIGNATION_CREATE,
                   Permissions.LOCATION_VIEW,
+                  Permissions.LOCATION_CREATE,
                 ]}
               />
             }

@@ -28,7 +28,7 @@ export function ActivatePage() {
         'Activation token is missing. Open the link from your email.'
     }
     if (!newPassword) nextErrors.newPassword = 'New password is required.'
-    else if (newPassword.length < 8) {
+    else if (newPassword.length < 8 || newPassword.length > 255) {
       nextErrors.newPassword = 'Password must be between 8 and 255 characters.'
     }
     if (!confirmPassword)
@@ -51,6 +51,8 @@ export function ActivatePage() {
         confirmPassword,
       })
       setResult(response)
+      // Remove the used token from the address bar without a reload.
+      window.history.replaceState(window.history.state, "", window.location.pathname)
       setNewPassword('')
       setConfirmPassword('')
     } catch (err) {
@@ -101,7 +103,7 @@ export function ActivatePage() {
               htmlFor="newPassword"
               required
               error={fieldErrors.newPassword}
-              hint="At least 8 characters"
+              hint="8–255 characters"
             >
               <input
                 id="newPassword"

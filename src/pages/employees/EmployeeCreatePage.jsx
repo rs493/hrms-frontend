@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createEmployee, listEmployees } from '../../api/employeeApi'
-import {
-  listDepartments,
-  listDesignations,
-  listOfficeLocations,
-} from '../../api/organizationApi'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createEmployee } from '../../api/employeeApi'
+import { useEmployeeOptions } from '../../hooks/useEmployeeOptions'
+import { Permissions } from '../../types/permission'
 import {
   emptyEmployeeFormValues,
   EmployeeFormFields,
@@ -20,38 +17,24 @@ import {
 } from '../../hooks/useEmployeeFormSubmit'
 import { getErrorMessage } from '../../utils/errors'
 
+import { useAuth } from '../../auth/AuthContext'
+
 export function EmployeeCreatePage() {
+  const { can } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [values, setValues] = useState(emptyEmployeeFormValues)
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState(null)
 
-  const managersQuery = useQuery({
-    queryKey: ['employees'],
-    queryFn: listEmployees,
-  })
-
-  const departmentsQuery = useQuery({
-    queryKey: ['departments'],
-    queryFn: listDepartments,
-  })
-
-  const designationsQuery = useQuery({
-    queryKey: ['designations'],
-    queryFn: listDesignations,
-  })
-
-  const officeLocationsQuery = useQuery({
-    queryKey: ['office-locations'],
-    queryFn: listOfficeLocations,
-  })
+  const { managersQuery, departmentsQuery, designationsQuery, officeLocationsQuery } = useEmployeeOptions()
 
   const mutation = useMutation({
     mutationFn: createEmployee,
     onSuccess: async (employee) => {
       await queryClient.invalidateQueries({ queryKey: ['employees'] })
-      navigate(`/employees/${employee.employeeId}`)
+      await queryClient.invalidateQueries({ queryKey: ['manager-options'] })
+      navigate(can(Permissions.EMPLOYEE_VIEW) ? `/employees/${employee.employeeId}` : '/')
     },
     onError: (err) => setError(getErrorMessage(err)),
   })
@@ -77,7 +60,7 @@ export function EmployeeCreatePage() {
         title="Create employee"
         subtitle="Creates an employee record only. Use Onboarding to create a user account."
         actions={
-          <Link className="btn btn-secondary" to="/employees">
+          <Link className="btn btn-secondary" to={can(Permissions.EMPLOYEE_VIEW) ? "/employees" : "/"}>
             Cancel
           </Link>
         }
@@ -94,6 +77,11 @@ export function EmployeeCreatePage() {
           designations={designationsQuery.data ?? []}
           officeLocations={officeLocationsQuery.data ?? []}
           departmentsLoading={departmentsQuery.isLoading}
+          departmentsDisabled={!can(Permissions.DEPARTMENT_VIEW) || departmentsQuery.isError}
+          designationsDisabled={!can(Permissions.DESIGNATION_VIEW) || designationsQuery.isError}
+          officeLocationsDisabled={!can(Permissions.LOCATION_VIEW) || officeLocationsQuery.isError}
+          managersDisabled={managersQuery.isLoading || managersQuery.isError}
+          managersError={managersQuery.isError ? getErrorMessage(managersQuery.error) : null}
           designationsLoading={designationsQuery.isLoading}
           officeLocationsLoading={officeLocationsQuery.isLoading}
           departmentsError={
@@ -128,7 +116,7 @@ export function EmployeeCreatePage() {
             <Button type="submit" loading={mutation.isPending}>
               Create employee
             </Button>
-            <Link className="btn btn-secondary" to="/employees">
+            <Link className="btn btn-secondary" to={can(Permissions.EMPLOYEE_VIEW) ? "/employees" : "/"}>
               Cancel
             </Link>
           </div>
