@@ -1,3 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '../../auth/AuthContext'
+import { Permissions } from '../../types/permission'
+import { listShifts } from '../../api/shiftApi'
+import { shiftTiming } from '../../utils/shift'
+import { getErrorMessage } from '../../utils/errors'
 import { FormField } from '../ui/FormField'
 import { EMPLOYMENT_TYPES } from '../../types/enums'
 import { formatEmploymentType, fullName } from '../../utils/format'
@@ -53,6 +59,10 @@ export function EmployeeFormFields({
   fieldErrors = {},
   disabled,
 }) {
+  const { can } = useAuth()
+  const canViewShifts = can(Permissions.SHIFT_VIEW)
+  const shiftsQuery = useQuery({ queryKey: ['shifts'], queryFn: listShifts, enabled: canViewShifts })
+  const shifts = canViewShifts ? shiftsQuery.data ?? [] : []
   const update = (patch) => {
     onChange({ ...values, ...patch })
   }
@@ -167,7 +177,7 @@ export function EmployeeFormFields({
       <div className="panel-section">
         <h2 className="section-title">Organization</h2>
         <p className="hint" style={{ marginBottom: '1rem' }}>
-          Department, designation, and office location are optional. Shift assignment will be enabled after Shift Management is implemented.
+          Department, designation, office location and shift are optional.
         </p>
         <div className="form-grid">
           <FormField
@@ -262,15 +272,15 @@ export function EmployeeFormFields({
               ))}
             </select>
           </FormField>
-          <FormField label="Shift ID" htmlFor="shiftId" hint="Read-only until Shift Management">
-            <input
-              id="shiftId"
-              className="input"
-              inputMode="numeric"
-              value={values.shiftId}
-              disabled
-              onChange={(event) => update({ shiftId: event.target.value })}
-            />
+          <FormField label="Shift" htmlFor="shiftId" error={fieldErrors.shiftId}
+            hint={!canViewShifts ? 'Shift options require SHIFT_VIEW permission. Existing assignment is retained.' : shiftsQuery.isError ? getErrorMessage(shiftsQuery.error, 'Could not load shifts.') : shiftsQuery.isLoading ? 'Loading shifts…' : !shifts.length ? 'No shifts available. Assignment is optional.' : 'Optional. Select a shift by name and timings.'}>
+            <select id="shiftId" className="select" value={values.shiftId}
+              disabled={disabled || !canViewShifts || shiftsQuery.isLoading || shiftsQuery.isError}
+              onChange={event => update({ shiftId: event.target.value })}>
+              <option value="">No shift assigned</option>
+              {values.shiftId && !shifts.some(shift => String(shift.shiftId) === values.shiftId) && <option value={values.shiftId}>Current shift #{values.shiftId}</option>}
+              {shifts.map(shift => <option key={shift.shiftId} value={shift.shiftId}>{shift.shiftName} — {shiftTiming(shift)}</option>)}
+            </select>
           </FormField>
           <FormField
             label="Manager"

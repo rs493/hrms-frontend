@@ -5,6 +5,7 @@ import { getMyProfile, updateMyProfile, getMyTeam, getMyTeamMember } from '../..
 import { useAuth } from '../../auth/AuthContext'
 import { Permissions } from '../../types/permission'
 import { useOrganizationNames } from '../../hooks/useOrganizationNames'
+import { AssignedShift } from '../../components/shifts/AssignedShift'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Alert } from '../../components/ui/Alert'
@@ -37,7 +38,7 @@ export function MyProfilePage() {
   const profile = useQuery({ queryKey: ['my-profile', user.userId], queryFn: getMyProfile })
   return <div>
     <PageHeader title="My Profile" subtitle="Your employee information." actions={can(Permissions.PROFILE_UPDATE_SELF) && <Link className="btn btn-secondary" to="/my-profile/edit">Edit phone</Link>} />
-    {profile.isLoading ? <LoadingBlock /> : profile.isError ? <ErrorState title="Unable to load profile" description={getErrorMessage(profile.error)} onRetry={() => profile.refetch()} /> : profile.data && <EmployeeInformation employee={profile.data} />}
+    {profile.isLoading ? <LoadingBlock /> : profile.isError ? <ErrorState title="Unable to load profile" description={getErrorMessage(profile.error)} onRetry={() => profile.refetch()} /> : profile.data && <><EmployeeInformation employee={profile.data} /><AssignedShift self shiftId={profile.data.shiftId} /></>}
   </div>
 }
 
@@ -100,6 +101,6 @@ export function MyTeamMemberPage() {
   const member = useQuery({ queryKey: ['my-team', user.userId, id], queryFn: () => getMyTeamMember(id), enabled: valid })
   return <div>
     <PageHeader title="Team member" actions={<Link className="btn btn-secondary" to="/my-team">Back to team</Link>} />
-    {!valid ? <ErrorState title="Invalid employee ID" /> : member.isLoading ? <LoadingBlock /> : member.isError ? <ErrorState title="Unable to load team member" description={getErrorMessage(member.error)} onRetry={() => member.refetch()} /> : member.data && <EmployeeInformation employee={member.data} />}
+    {!valid ? <ErrorState title="Invalid employee ID" /> : member.isLoading ? <LoadingBlock /> : member.isError ? <ErrorState title="Unable to load team member" description={getErrorMessage(member.error)} onRetry={() => member.refetch()} /> : member.data && <><EmployeeInformation employee={member.data} /><AssignedShift shiftId={member.data.shiftId} /></>}
   </div>
 }

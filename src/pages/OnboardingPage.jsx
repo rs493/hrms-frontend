@@ -58,6 +58,9 @@ export function OnboardingPage() {
       setResult(response)
       await queryClient.invalidateQueries({ queryKey: ['employees'] })
       await queryClient.invalidateQueries({ queryKey: ['manager-options'] })
+      await queryClient.invalidateQueries({ queryKey: ['my-shift'] })
+      await queryClient.invalidateQueries({ queryKey: ['my-profile'] })
+      await queryClient.invalidateQueries({ queryKey: ['my-team'] })
       setValues(emptyEmployeeFormValues())
       setEmail('')
     },

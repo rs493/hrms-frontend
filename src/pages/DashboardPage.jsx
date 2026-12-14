@@ -62,6 +62,19 @@ export function DashboardPage() {
             {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.PROFILE_VIEW_SELF) && <Link className="btn btn-secondary" to="/my-profile">My Profile</Link>}
             {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.PROFILE_UPDATE_SELF) && <Link className="btn btn-secondary" to="/my-profile/edit">Edit My Profile</Link>}
             {!user?.roles.includes('SUPER_ADMIN') && can(Permissions.TEAM_VIEW) && <Link className="btn btn-secondary" to="/my-team">My Team</Link>}
+            {(can(Permissions.ATTENDANCE_MARK) || can(Permissions.ATTENDANCE_VIEW_SELF)) && <Link className="btn btn-secondary" to="/my-attendance">My Attendance</Link>}
+            {(can(Permissions.ATTENDANCE_VIEW_ALL) || can(Permissions.ATTENDANCE_VIEW_TEAM)) && <Link className="btn btn-secondary" to="/employee-attendance">{can(Permissions.ATTENDANCE_VIEW_ALL) ? 'Employee Attendance' : 'Team Attendance'}</Link>}
+            {(can(Permissions.TIMESHEET_SUBMIT) || can(Permissions.TIMESHEET_VIEW_SELF)) && <Link className="btn btn-secondary" to="/my-timesheets">My Timesheets</Link>}
+            {can(Permissions.TIMESHEET_REVIEW_TEAM) && <Link className="btn btn-secondary" to="/team-timesheets">Team Timesheets</Link>}
+            {(can(Permissions.LEAVE_APPLY) || can(Permissions.LEAVE_VIEW_SELF) || can(Permissions.LEAVE_CANCEL_SELF) || can(Permissions.LEAVE_BALANCE_VIEW_SELF)) && <Link className="btn btn-secondary" to="/my-leave">My Leave</Link>}
+            {(can(Permissions.LEAVE_REVIEW_TEAM)) && <Link className="btn btn-secondary" to="/team-leave">Team Leave</Link>}
+            {(can(Permissions.LEAVE_TYPE_CREATE) || can(Permissions.LEAVE_TYPE_UPDATE) || can(Permissions.LEAVE_TYPE_VIEW) || can(Permissions.LEAVE_TYPE_VIEW_ALL)) && <Link className="btn btn-secondary" to="/leave-types">Leave Types</Link>}
+            {(can(Permissions.SALARY_MANAGE) || can(Permissions.SALARY_VIEW_ALL)) && <Link className="btn btn-secondary" to="/salary-structures">Salary Structures</Link>}
+            {(can(Permissions.PAYROLL_GENERATE) || can(Permissions.PAYROLL_VIEW_ALL)) && <Link className="btn btn-secondary" to="/payroll">Monthly Payroll</Link>}
+            {(!user?.roles.includes('SUPER_ADMIN') && can(Permissions.SALARY_VIEW_SELF)) && <Link className="btn btn-secondary" to="/my-salary">My Salary</Link>}
+            {(!user?.roles.includes('SUPER_ADMIN') && can(Permissions.PAYROLL_VIEW_SELF)) && <Link className="btn btn-secondary" to="/my-payroll">My Payroll</Link>}
+            {(can(Permissions.LEAVE_BALANCE_CREATE) || can(Permissions.LEAVE_BALANCE_UPDATE) || can(Permissions.LEAVE_BALANCE_VIEW_ALL)) && <Link className="btn btn-secondary" to="/leave-balances">Leave Balances</Link>}
+            {(can(Permissions.HOLIDAY_VIEW) || can(Permissions.HOLIDAY_CREATE) || can(Permissions.HOLIDAY_UPDATE) || can(Permissions.HOLIDAY_DELETE)) && <Link className="btn btn-secondary" to="/holidays">Holidays</Link>}
             {canViewEmployees ? (
               <Link className="btn btn-secondary" to="/employees">
                 View employees
