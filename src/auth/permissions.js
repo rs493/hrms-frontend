@@ -45,3 +45,21 @@ export function canOnboardAnyRole(userPermissions) {
     Permissions.EMPLOYEE_CREATE,
   ])
 }
+
+/** Match the existing resend endpoint's status and role-combination checks. */
+export function canResendEmployeeInvite(employee, can) {
+  if (!employee || employee.status !== 'INVITED' ||
+      employee.userStatus !== 'INVITED' || employee.userId == null ||
+      !Array.isArray(employee.roles) || employee.roles.includes('SUPER_ADMIN')) {
+    return false
+  }
+
+  const additionalRoles = employee.roles.filter(role => role !== 'EMPLOYEE')
+  const role = additionalRoles.length === 1
+    ? additionalRoles[0]
+    : additionalRoles.length === 0 && employee.roles.includes('EMPLOYEE')
+      ? 'EMPLOYEE'
+      : null
+  const permission = onboardingPermissionForRole(role)
+  return Boolean(permission && can(permission))
+}

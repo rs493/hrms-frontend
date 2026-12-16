@@ -6,6 +6,9 @@ import { useQueries } from '@tanstack/react-query'
 import { getEmployee } from '../../api/employeeApi'
 import { employeesPage } from '../../api/paginationApi'
 import { useAuth } from '../../auth/AuthContext'
+import { canOnboardAnyRole, canResendEmployeeInvite } from '../../auth/permissions'
+import { useResendEmployeeInvite } from '../../hooks/useResendEmployeeInvite'
+import { Alert } from '../../components/ui/Alert'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmployeeStatusBadge } from '../../components/ui/StatusBadge'
 import {
@@ -34,6 +37,22 @@ export function EmployeeListPage() {
     queryFn: ({ page, size, signal }) => employeesPage({ page, size, search: search.trim(), status: statusFilter }, signal),
   })
   const filtered = query.data ?? []
+  const resendMutation = useResendEmployeeInvite()
+  // The paginated list does not include linked account details. Fetch only
+  // invited rows on the current page for users permitted to read those details.
+  const invitedEmployees = can(Permissions.ROLE_MANAGE) && canOnboardAnyRole(user.permissions)
+    ? filtered.filter(employee => employee.status === 'INVITED')
+    : []
+  const invitedDetails = useQueries({
+    queries: invitedEmployees.map(employee => ({
+      queryKey: ['employees', employee.employeeId],
+      queryFn: () => getEmployee(employee.employeeId),
+      retry: false,
+    })),
+  })
+  const inviteDetailsById = new Map(invitedEmployees.map((employee, index) => [
+    employee.employeeId, invitedDetails[index],
+  ]))
   const managerIds = [...new Set(filtered.map(item => item.managerId).filter(id => id != null))]
   const managers = useQueries({ queries: managerIds.map(id => ({ queryKey: ['employees', id], queryFn: () => getEmployee(id) })) })
   const managerNames = new Map(managers.flatMap(result => result.data ? [[result.data.employeeId, fullName(result.data.firstName, result.data.lastName)]] : []))
@@ -50,6 +69,17 @@ export function EmployeeListPage() {
           ) : null
         }
       />
+
+      {resendMutation.isSuccess && (
+        <Alert variant="success" role="status">
+          Invitation resent successfully for {resendMutation.variables.employeeCode}.
+        </Alert>
+      )}
+      {resendMutation.isError && (
+        <Alert variant="error">
+          Unable to resend invitation for {resendMutation.variables.employeeCode}: {getErrorMessage(resendMutation.error)}
+        </Alert>
+      )}
 
       <div className="toolbar">
         <input
@@ -123,37 +153,56 @@ export function EmployeeListPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((employee) => (
-                  <tr key={employee.employeeId}>
-                    <td>{employee.employeeCode}</td>
-                    <td>{fullName(employee.firstName, employee.lastName)}</td>
-                    <td>{employee.phone}</td>
-                    <td>{formatEmploymentType(employee.employmentType)}</td>
-                    <td>
-                      <EmployeeStatusBadge status={employee.status} />
-                    </td>
-                    <td>{employee.managerId == null ? '—' : managerNames.get(employee.managerId) ?? `#${employee.managerId}`}</td>
-                    <td>{employee.joiningDate}</td>
-                    <td>
-                      <div className="inline-actions">
-                        <Link
-                          className="btn btn-ghost btn-sm"
-                          to={`/employees/${employee.employeeId}`}
-                        >
-                          View
-                        </Link>
-                        {can(Permissions.EMPLOYEE_UPDATE) ? (
+                {filtered.map((employee) => {
+                  const detail = inviteDetailsById.get(employee.employeeId)
+                  const canResend = detail?.isSuccess && canResendEmployeeInvite(detail.data, can)
+                  return (
+                    <tr key={employee.employeeId}>
+                      <td>{employee.employeeCode}</td>
+                      <td>{fullName(employee.firstName, employee.lastName)}</td>
+                      <td>{employee.phone}</td>
+                      <td>{formatEmploymentType(employee.employmentType)}</td>
+                      <td>
+                        <EmployeeStatusBadge status={employee.status} />
+                      </td>
+                      <td>{employee.managerId == null ? '—' : managerNames.get(employee.managerId) ?? `#${employee.managerId}`}</td>
+                      <td>{employee.joiningDate}</td>
+                      <td>
+                        <div className="inline-actions">
                           <Link
                             className="btn btn-ghost btn-sm"
-                            to={`/employees/${employee.employeeId}/edit`}
+                            to={`/employees/${employee.employeeId}`}
                           >
-                            Edit
+                            View
                           </Link>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {can(Permissions.EMPLOYEE_UPDATE) ? (
+                            <Link
+                              className="btn btn-ghost btn-sm"
+                              to={`/employees/${employee.employeeId}/edit`}
+                            >
+                              Edit
+                            </Link>
+                          ) : null}
+                          {canResend && (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              loading={resendMutation.isPending && resendMutation.variables?.userId === detail.data.userId}
+                              disabled={resendMutation.isPending || detail.isFetching}
+                              onClick={() => resendMutation.mutate(detail.data)}
+                            >
+                              Resend invite
+                            </Button>
+                          )}
+                          {detail?.isError && (
+                            <span className="hint">Invite details unavailable; use View or Refresh.</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

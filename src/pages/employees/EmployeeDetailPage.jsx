@@ -16,6 +16,8 @@ import {
 } from '../../api/employeeApi'
 
 import { useAuth } from '../../auth/AuthContext'
+import { canResendEmployeeInvite } from '../../auth/permissions'
+import { useResendEmployeeInvite } from '../../hooks/useResendEmployeeInvite'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -53,6 +55,7 @@ export function EmployeeDetailPage() {
   const names = useOrganizationNames()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const resendMutation = useResendEmployeeInvite()
 
   const [pendingAction, setPendingAction] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -175,6 +178,7 @@ export function EmployeeDetailPage() {
 
   const isActive = employee.status === 'ACTIVE'
   const isInactive = employee.status === 'INACTIVE'
+  const canResend = can(Permissions.ROLE_MANAGE) && canResendEmployeeInvite(employee, can)
 
   return (
     <div>
@@ -205,6 +209,18 @@ export function EmployeeDetailPage() {
                 }
               >
                 Edit
+              </Button>
+            )}
+
+            {canResend && (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={resendMutation.isPending}
+                disabled={statusMutation.isPending || employeeQuery.isFetching}
+                onClick={() => resendMutation.mutate(employee)}
+              >
+                Resend invite
               </Button>
             )}
 
@@ -251,6 +267,17 @@ export function EmployeeDetailPage() {
       {actionSuccess && (
         <Alert variant="success">
           {actionSuccess}
+        </Alert>
+      )}
+
+      {resendMutation.isSuccess && (
+        <Alert variant="success" role="status">
+          Invitation resent successfully.
+        </Alert>
+      )}
+      {resendMutation.isError && (
+        <Alert variant="error">
+          Unable to resend invitation: {getErrorMessage(resendMutation.error)}
         </Alert>
       )}
 
