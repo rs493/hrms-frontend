@@ -1,6 +1,9 @@
+import { myLeaveRequestsPage, myLeaveBalancesPage } from '../api/paginationApi'
+import { usePaginatedQuery } from '../hooks/usePaginatedQuery'
+import { PaginationControls } from '../components/ui/PaginationControls'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { applyLeave, cancelLeave, getMyLeaveBalances, getMyLeaveRequests, listActiveLeaveTypes } from '../api/leaveApi'
+import { applyLeave, cancelLeave, listActiveLeaveTypes } from '../api/leaveApi'
 import { useAuth } from '../auth/AuthContext'
 import { Permissions } from '../types/permission'
 import { Alert } from '../components/ui/Alert'
@@ -26,8 +29,8 @@ export function MyLeavePage() {
   const [cancelId, setCancelId] = useState('')
   const [message, setMessage] = useState(null)
   const types = useQuery({ queryKey: ['leave-types', 'active', user.userId], queryFn: ({ signal }) => listActiveLeaveTypes(signal), enabled: canApply && canTypes })
-  const history = useQuery({ queryKey: ['leave-requests', 'self', user.userId], queryFn: ({ signal }) => getMyLeaveRequests(signal), enabled: canRead })
-  const balances = useQuery({ queryKey: ['leave-balances', 'self', user.userId, year], queryFn: ({ signal }) => getMyLeaveBalances(Number(year), signal), enabled: canBalance })
+  const history = usePaginatedQuery({ queryKey: ['leave-requests', 'self', user.userId], queryFn: ({ page, size, signal }) => myLeaveRequestsPage({ page, size }, signal), enabled: canRead })
+  const balances = usePaginatedQuery({ queryKey: ['leave-balances', 'self', user.userId, year], queryFn: ({ page, size, signal }) => myLeaveBalancesPage({ balanceYear: Number(year), page, size }, signal), enabled: canBalance })
   const refresh = async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['leave-requests'] }), queryClient.invalidateQueries({ queryKey: ['leave-balances'] })]) }
   const mutation = useMutation({ mutationFn: ({ action, request, id }) => action === 'apply' ? applyLeave(request) : cancelLeave(id), retry: false,
     onSuccess: async result => { setMessage({ variant: 'success', text: `Leave #${result.leaveRequestId}: ${result.status}.` }); setCancelId(''); if (result.status === 'PENDING') setForm(emptyForm()); await refresh() },
@@ -64,10 +67,12 @@ export function MyLeavePage() {
     {canBalance && <section className="panel" style={{ marginBottom: '1rem' }}><div className="panel-section"><h2 className="section-title">My leave balances</h2>
       <form onSubmit={loadYear} noValidate><FormField label="Balance year" htmlFor="my-balance-year"><input className="input" id="my-balance-year" inputMode="numeric" maxLength={4} value={yearInput} onChange={e => setYearInput(e.target.value)} /></FormField><div className="inline-actions" style={{ margin: '0.75rem 0' }}><Button type="submit">Load year</Button><Button type="button" variant="secondary" disabled={balances.isFetching} onClick={() => balances.refetch()}>Refresh</Button></div></form>
       <p className="hint">Showing {year}. Unpaid leave does not require a balance.</p>{balances.isLoading && <LoadingBlock label="Loading balances…" />}{balances.isError && <ErrorState title="Unable to load balances" description={getErrorMessage(balances.error)} onRetry={() => balances.refetch()} />}{balances.isSuccess && <LeaveBalancesTable records={balances.data} />}
+      <PaginationControls query={balances} disabled={busy} />
     </div></section>}
     {canCancel && <section className="panel" style={{ marginBottom: '1rem' }}><div className="panel-section"><h2 className="section-title">Cancel pending leave</h2><form onSubmit={cancel} noValidate><FormField label="Leave request ID" htmlFor="cancel-leave-id" hint="Only your own pending application can be canceled."><input className="input" id="cancel-leave-id" inputMode="numeric" value={cancelId} disabled={busy} onChange={e => setCancelId(e.target.value)} /></FormField><div className="inline-actions" style={{ marginTop: '0.75rem' }}><Button type="submit" variant="danger" loading={busy && mutation.variables?.action === 'cancel'} disabled={busy}>Confirm cancellation</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => setCancelId('')}>Clear</Button></div></form></div></section>}
     {canRead && <section className="panel"><div className="panel-section"><div className="inline-actions" style={{ justifyContent: 'space-between' }}><h2 className="section-title">My applications</h2><Button type="button" variant="secondary" disabled={history.isFetching || busy} onClick={() => history.refetch()}>Refresh</Button></div>
       {history.isLoading && <LoadingBlock label="Loading leave applications…" />}{history.isError && <ErrorState title="Unable to load applications" description={getErrorMessage(history.error)} onRetry={() => history.refetch()} />}{history.isSuccess && <LeaveRequestsTable records={history.data} busy={busy} actionLabel="Select to cancel" onAction={canCancel ? item => setCancelId(String(item.leaveRequestId)) : undefined} />}
+      <PaginationControls query={history} disabled={busy} />
     </div></section>}
   </div>
 }

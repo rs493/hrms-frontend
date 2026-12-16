@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
+import { Brand } from '../components/ui/Brand'
 import { FormField } from '../components/ui/FormField'
 import { ErrorState, LoadingBlock } from '../components/ui/StateBlock'
 import { getErrorMessage } from '../utils/errors'
@@ -58,9 +59,7 @@ export function LoginPage() {
     <div className="auth-page">
       <form className="auth-card stack" onSubmit={onSubmit} noValidate>
         <div>
-          <div className="brand" style={{ marginBottom: '1rem' }}>
-            <span className="brand-mark">HRMS</span>
-          </div>
+          <div style={{ marginBottom: '1rem' }}><Brand /></div>
           <h1>Sign in</h1>
           <p className="lead">Use your work email and password to continue.</p>
         </div>

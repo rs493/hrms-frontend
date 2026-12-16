@@ -1,6 +1,9 @@
+import { employeeLeaveBalancesPage } from '../api/paginationApi'
+import { usePaginatedQuery } from '../hooks/usePaginatedQuery'
+import { PaginationControls } from '../components/ui/PaginationControls'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createLeaveBalance, updateLeaveBalance, getEmployeeLeaveBalances, listActiveLeaveTypes, listLeaveTypes } from '../api/leaveApi'
+import { createLeaveBalance, updateLeaveBalance, listActiveLeaveTypes, listLeaveTypes } from '../api/leaveApi'
 import { listEmployees } from '../api/employeeApi'
 import { useAuth } from '../auth/AuthContext'
 import { Permissions } from '../types/permission'
@@ -27,7 +30,7 @@ export function LeaveBalancesPage() {
   const [message, setMessage] = useState(null)
   const employees = useQuery({ queryKey: ['leave-employee-directory', user.userId], queryFn: listEmployees, enabled: canEmployees && (canRead || canCreate) })
   const types = useQuery({ queryKey: ['leave-types', canTypesAll ? 'all' : 'active', user.userId], queryFn: ({ signal }) => canTypesAll ? listLeaveTypes(signal) : listActiveLeaveTypes(signal), enabled: canCreate && (canTypesAll || canTypesActive) })
-  const balances = useQuery({ queryKey: ['leave-balances', 'employee', user.userId, loaded], queryFn: ({ signal }) => getEmployeeLeaveBalances(Number(loaded.employeeId), Number(loaded.balanceYear), signal), enabled: canRead && loaded != null })
+  const balances = usePaginatedQuery({ queryKey: ['leave-balances', 'employee', user.userId, loaded], queryFn: ({ page, size, signal }) => employeeLeaveBalancesPage(Number(loaded.employeeId), { balanceYear: Number(loaded.balanceYear), page, size }, signal), enabled: canRead && loaded != null })
   const clear = () => { setEditing(null); setForm(null) }
   const mutation = useMutation({ mutationFn: ({ id, request }) => id == null ? createLeaveBalance(request) : updateLeaveBalance(id, request), retry: false,
     onSuccess: async result => { setMessage({ variant: 'success', text: 'Leave balance saved.' }); clear(); if (canRead) { const next = { employeeId: String(result.employeeId), balanceYear: String(result.balanceYear) }; setFilter(next); setLoaded(next) }; await queryClient.invalidateQueries({ queryKey: ['leave-balances'] }) },
@@ -61,7 +64,8 @@ export function LeaveBalancesPage() {
       <FormField label="Allocated days" htmlFor="allocate-days" required hint="Used days are not editable. Allocation cannot fall below used days."><input className="input" id="allocate-days" type="number" min="0" max="366" step="1" value={form.allocatedDays} disabled={busy} onChange={e => change('allocatedDays', e.target.value)} /></FormField>
     </div><div className="inline-actions" style={{ marginTop: '1rem' }}><Button type="submit" loading={busy} disabled={editing == null && (!employees.isSuccess || !form.employeeId || !types.isSuccess || !form.leaveTypeId)}>Save allocation</Button><Button type="button" variant="secondary" disabled={busy} onClick={clear}>Cancel</Button></div></form></div></section>}
     {canRead && <section className="panel"><div className="panel-section"><h2 className="section-title">Employee leave balances</h2><form onSubmit={load} noValidate><div className="form-grid"><FormField label="Employee" htmlFor="balance-employee" required>{employeeInput('balance-employee', filter.employeeId, value => setFilter(previous => ({ ...previous, employeeId: value })))}</FormField><FormField label="Balance year" htmlFor="balance-year" required><input className="input" id="balance-year" inputMode="numeric" maxLength={4} value={filter.balanceYear} onChange={e => setFilter(previous => ({ ...previous, balanceYear: e.target.value }))} /></FormField></div><div className="inline-actions" style={{ margin: '0.75rem 0' }}><Button type="submit" disabled={busy || !canEmployees || !employees.isSuccess || !filter.employeeId || form != null}>Load balances</Button>{loaded && <Button type="button" variant="secondary" disabled={balances.isFetching || busy} onClick={() => balances.refetch()}>Refresh</Button>}</div></form>
-      {loaded && <><p className="hint">Showing {employees.data?.find(e => String(e.employeeId) === loaded.employeeId) ? employeeLabel(employees.data.find(e => String(e.employeeId) === loaded.employeeId)) : 'selected employee'}, year {loaded.balanceYear}.</p>{balances.isLoading && <LoadingBlock label="Loading leave balances…" />}{balances.isError && <ErrorState title="Unable to load balances" description={getErrorMessage(balances.error)} onRetry={() => balances.refetch()} />}{balances.isSuccess && <LeaveBalancesTable records={balances.data} onEdit={canUpdate ? edit : undefined} busy={busy || form != null} />}</>}
+      {loaded && <><p className="hint">Showing {employees.data?.find(e => String(e.employeeId) === loaded.employeeId) ? employeeLabel(employees.data.find(e => String(e.employeeId) === loaded.employeeId)) : 'selected employee'}, year {loaded.balanceYear}.</p>{balances.isLoading && <LoadingBlock label="Loading leave balances…" />}{balances.isError && <ErrorState title="Unable to load balances" description={getErrorMessage(balances.error)} onRetry={() => balances.refetch()} />}{balances.isSuccess && <LeaveBalancesTable records={balances.data} onEdit={canUpdate ? edit : undefined} busy={busy || form != null} />}
+      <PaginationControls query={balances} disabled={busy || form != null} /></>}
     </div></section>}
   </div>
 }

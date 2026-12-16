@@ -40,6 +40,7 @@ import { getErrorMessage } from '../../utils/errors'
 import { useOrganizationNames } from '../../hooks/useOrganizationNames'
 import { EmployeeAccountPanel } from '../../components/employees/EmployeeAccountPanel'
 import { AssignedShift } from '../../components/shifts/AssignedShift'
+import { EmployeeHistoryPanels } from '../../components/employees/EmployeeHistoryPanels'
 
 export function EmployeeDetailPage() {
   const { employeeId } = useParams()
@@ -378,6 +379,8 @@ export function EmployeeDetailPage() {
       </div>
 
       <AssignedShift shiftId={employee.shiftId} />
+
+      <EmployeeHistoryPanels key={employee.employeeId} employeeId={employee.employeeId} />
 
       {/* Activation and Deactivation Confirmation */}
 

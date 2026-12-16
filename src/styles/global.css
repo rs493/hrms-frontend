@@ -541,3 +541,28 @@ table.data-table tbody tr:hover {
     display: none;
   }
 }
+
+/* Shared StringStack branding for the header and authentication pages. */
+.stringstack-brand {
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+.stringstack-logo {
+  display: block;
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.app-header .stringstack-logo {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 420px) {
+  .app-header { padding-inline: var(--space-2); gap: var(--space-2); }
+}

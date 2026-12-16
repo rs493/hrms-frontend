@@ -1,3 +1,6 @@
+import { myTimesheetsPage } from '../api/paginationApi'
+import { usePaginatedQuery } from '../hooks/usePaginatedQuery'
+import { PaginationControls } from '../components/ui/PaginationControls'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMyTimesheets, submitTimesheet } from '../api/timesheetApi'
@@ -26,10 +29,11 @@ export function MyTimesheetsPage() {
   const [message, setMessage] = useState(null)
   const today = localClock().date
   const validDate = validCalendarDate(form.workDate) && form.workDate <= today
-  const history = useQuery({
+  const history = usePaginatedQuery({
     queryKey: ['timesheets', 'self', user.userId],
-    queryFn: ({ signal }) => getMyTimesheets(signal), enabled: canRead,
+    queryFn: ({ page, size, signal }) => myTimesheetsPage({ page, size }, signal), enabled: canRead,
   })
+  const submissionHistory = useQuery({ queryKey: ['timesheets', 'self', user.userId], queryFn: ({ signal }) => getMyTimesheets(signal), enabled: canRead && canSubmit })
   const attendance = useQuery({
     queryKey: ['attendance', 'self', user.userId, 'me', { from: form.workDate, to: form.workDate }],
     queryFn: ({ signal }) => getMyAttendance({ from: form.workDate, to: form.workDate }, signal),
@@ -37,7 +41,7 @@ export function MyTimesheetsPage() {
   })
   const record = canReadAttendance && attendance.isSuccess && validDate
     ? attendance.data.find(item => item.attendanceDate === form.workDate) ?? null : undefined
-  const existing = canRead && history.isSuccess ? history.data.find(item => item.workDate === form.workDate) : undefined
+  const existing = canRead && submissionHistory.isSuccess ? submissionHistory.data.find(item => item.workDate === form.workDate) : undefined
   const mutation = useMutation({
     mutationFn: submitTimesheet, retry: false,
     onSuccess: async result => {
@@ -104,6 +108,7 @@ export function MyTimesheetsPage() {
       {history.isLoading && <LoadingBlock label="Loading timesheets…" />}
       {history.isError && <ErrorState title="Unable to load timesheets" description={getErrorMessage(history.error)} onRetry={() => history.refetch()} />}
       {history.isSuccess && <TimesheetTable records={history.data} actionLabel="Correct and resubmit" canAct={item => item.status === 'REJECTED'} onAction={canSubmit ? selectRejected : undefined} busy={busy} />}
+      <PaginationControls query={history} disabled={busy} />
     </div></section>}
   </div>
 }

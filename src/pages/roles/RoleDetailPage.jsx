@@ -44,7 +44,7 @@ export function RoleDetailPage() {
     <div>
       <PageHeader
         title={`${formatRoleName(roleQuery.data.roleName)} permissions`}
-        subtitle={`Role ID ${roleQuery.data.roleId}`}
+        subtitle="Review and manage the access granted to this role."
         actions={
           <Link className="btn btn-secondary" to="/roles">
             Back to roles

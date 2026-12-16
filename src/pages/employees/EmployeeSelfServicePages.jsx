@@ -1,7 +1,10 @@
+import { myTeamPage } from '../../api/paginationApi'
+import { usePaginatedQuery } from '../../hooks/usePaginatedQuery'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getMyProfile, updateMyProfile, getMyTeam, getMyTeamMember } from '../../api/employeeApi'
+import { getMyProfile, updateMyProfile, getMyTeamMember } from '../../api/employeeApi'
 import { useAuth } from '../../auth/AuthContext'
 import { Permissions } from '../../types/permission'
 import { useOrganizationNames } from '../../hooks/useOrganizationNames'
@@ -84,11 +87,12 @@ export function EditMyProfilePage() {
 
 export function MyTeamPage() {
   const { user } = useAuth()
-  const team = useQuery({ queryKey: ['my-team', user.userId], queryFn: getMyTeam })
+  const team = usePaginatedQuery({ queryKey: ['my-team', user.userId], queryFn: ({ page, size, signal }) => myTeamPage({ page, size }, signal) })
   return <div>
     <PageHeader title="My Team" subtitle="Employees reporting directly to you." actions={<Button variant="secondary" onClick={() => team.refetch()}>Refresh</Button>} />
     <div className="panel">
       {team.isLoading ? <LoadingBlock /> : team.isError ? <ErrorState title="Unable to load your team" description={getErrorMessage(team.error)} onRetry={() => team.refetch()} /> : !team.data?.length ? <EmptyState title="No direct reports" /> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Employee code</th><th>Name</th><th>Status</th><th>Action</th></tr></thead><tbody>{team.data.map(employee => <tr key={employee.employeeId}><td>{employee.employeeCode}</td><td>{fullName(employee.firstName, employee.lastName)}</td><td><EmployeeStatusBadge status={employee.status} /></td><td><Link to={`/my-team/${employee.employeeId}`} className="btn btn-ghost btn-sm">View profile</Link></td></tr>)}</tbody></table></div>}
+      <PaginationControls query={team} />
     </div>
   </div>
 }

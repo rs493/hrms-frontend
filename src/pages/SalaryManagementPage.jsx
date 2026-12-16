@@ -1,9 +1,12 @@
+import { salariesPage } from '../api/paginationApi'
+import { usePaginatedQuery } from '../hooks/usePaginatedQuery'
+import { PaginationControls } from '../components/ui/PaginationControls'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthContext'
 import { Permissions as P } from '../types/permission'
 import { listEmployees } from '../api/employeeApi'
-import { listSalaries, createSalary, updateSalary } from '../api/payrollApi'
+import { createSalary, updateSalary } from '../api/payrollApi'
 import { EmployeePicker, employeeLabel } from '../components/employees/EmployeePicker'
 import { AmountFields, SalaryDetails } from '../components/payroll/PayrollFields'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -19,9 +22,9 @@ export function SalaryManagementPage() {
   const canManage = can(P.SALARY_MANAGE), canRead = can(P.SALARY_VIEW_ALL), canEmployees = can(P.EMPLOYEE_VIEW)
   const qc = useQueryClient()
   const employees = useQuery({ queryKey: ['payroll-employees', user.userId], queryFn: listEmployees, enabled: canEmployees })
-  const salaries = useQuery({ queryKey: ['employee-salaries', user.userId], queryFn: listSalaries, enabled: canRead })
   const [form, setForm] = useState(null)
   const [filter, setFilter] = useState('')
+  const salaries = usePaginatedQuery({ queryKey: ['employee-salaries', user.userId, filter.trim()], queryFn: ({ page, size, signal }) => salariesPage({ page, size, search: filter.trim() }, signal), enabled: canRead })
   const [message, setMessage] = useState(null)
   const [detail, setDetail] = useState(null)
   const mutation = useMutation({ mutationFn: ({ id, request }) => id == null ? createSalary(request) : updateSalary(id, request), retry: false,
@@ -50,7 +53,8 @@ export function SalaryManagementPage() {
     </form></div></section>}
     {canRead && <section className="panel"><div className="panel-section"><h2 className="section-title">Employee salary structures</h2><FormField label="Find employee" htmlFor="salary-search"><input id="salary-search" className="input" type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Search name or employee code" /></FormField>
       {salaries.isLoading && <LoadingBlock />}{salaries.isError && <ErrorState title="Unable to load salaries" description={getErrorMessage(salaries.error)} onRetry={() => salaries.refetch()} />}
-      {salaries.isSuccess && <div className="table-wrap"><table className="data-table"><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Fixed gross</th><th>Action</th></tr></thead><tbody>{salaries.data.filter(item => label(item.employeeId).toLowerCase().includes(filter.toLowerCase())).map(item => <tr key={item.salaryId}><td>{label(item.employeeId)}</td><td>{money(item.basicSalary)}</td><td>{money(item.allowanceAmount)}</td><td>{money(item.fixedGrossSalary)}</td><td><div className="inline-actions"><Button type="button" variant="secondary" size="sm" onClick={() => setDetail(item)}>View</Button>{canManage && <Button type="button" variant="secondary" size="sm" disabled={!!form || !active(item.employeeId)} onClick={() => edit(item)}>Edit</Button>}</div></td></tr>)}</tbody></table>{!salaries.data.some(item => label(item.employeeId).toLowerCase().includes(filter.toLowerCase())) && <EmptyState title="No matching salary structures" />}</div>}
+      {salaries.isSuccess && <div className="table-wrap"><table className="data-table"><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Fixed gross</th><th>Action</th></tr></thead><tbody>{salaries.data.map(item => <tr key={item.salaryId}><td>{label(item.employeeId)}</td><td>{money(item.basicSalary)}</td><td>{money(item.allowanceAmount)}</td><td>{money(item.fixedGrossSalary)}</td><td><div className="inline-actions"><Button type="button" variant="secondary" size="sm" onClick={() => setDetail(item)}>View</Button>{canManage && <Button type="button" variant="secondary" size="sm" disabled={!!form || !active(item.employeeId)} onClick={() => edit(item)}>Edit</Button>}</div></td></tr>)}</tbody></table>{!salaries.data.length && <EmptyState title="No matching salary structures" />}</div>}
+      <PaginationControls query={salaries} disabled={mutation.isPending || !!form} />
       {detail && <section><h3 className="section-title">{label(detail.employeeId)}</h3><SalaryDetails salary={detail}/><Button type="button" variant="secondary" onClick={() => setDetail(null)}>Close details</Button></section>}
     </div></section>}
   </div>

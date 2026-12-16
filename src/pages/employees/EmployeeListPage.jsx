@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react'
+import { usePaginatedQuery } from '../../hooks/usePaginatedQuery'
+import { PaginationControls } from '../../components/ui/PaginationControls'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { listEmployees } from '../../api/employeeApi'
+import { useQueries } from '@tanstack/react-query'
+import { getEmployee } from '../../api/employeeApi'
+import { employeesPage } from '../../api/paginationApi'
 import { useAuth } from '../../auth/AuthContext'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmployeeStatusBadge } from '../../components/ui/StatusBadge'
@@ -21,40 +24,19 @@ import {
 import { getErrorMessage } from '../../utils/errors'
 
 export function EmployeeListPage() {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
 
-  const query = useQuery({
-    queryKey: ['employees'],
-    queryFn: listEmployees,
+  const query = usePaginatedQuery({
+    queryKey: ['employees', 'table', user.userId, search.trim(), statusFilter],
+    queryFn: ({ page, size, signal }) => employeesPage({ page, size, search: search.trim(), status: statusFilter }, signal),
   })
-
-  const filtered = useMemo(() => {
-    const employees = query.data ?? []
-    const term = search.trim().toLowerCase()
-    return employees.filter((employee) => {
-      if (statusFilter && employee.status !== statusFilter) {
-        return false
-      }
-      if (!term) {
-        return true
-      }
-      const haystack = [
-        employee.employeeCode,
-        employee.firstName,
-        employee.lastName,
-        employee.phone,
-        employee.employmentType,
-      ]
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(term)
-    })
-  }, [query.data, search, statusFilter])
-
-  const managerNames = new Map((query.data ?? []).map(item => [item.employeeId, fullName(item.firstName, item.lastName)]))
+  const filtered = query.data ?? []
+  const managerIds = [...new Set(filtered.map(item => item.managerId).filter(id => id != null))]
+  const managers = useQueries({ queries: managerIds.map(id => ({ queryKey: ['employees', id], queryFn: () => getEmployee(id) })) })
+  const managerNames = new Map(managers.flatMap(result => result.data ? [[result.data.employeeId, fullName(result.data.firstName, result.data.lastName)]] : []))
   return (
     <div>
       <PageHeader
@@ -176,6 +158,7 @@ export function EmployeeListPage() {
             </table>
           </div>
         ) : null}
+        <PaginationControls query={query} />
       </div>
     </div>
   )

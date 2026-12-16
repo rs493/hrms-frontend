@@ -21,6 +21,7 @@ import { getErrorMessage } from '../utils/errors'
 
 export function PermissionsPage() {
   const queryClient = useQueryClient()
+  const [search, setSearch] = useState('')
   const [permissionCode, setPermissionCode] = useState('')
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
@@ -30,6 +31,8 @@ export function PermissionsPage() {
     queryKey: ['permissions'],
     queryFn: listPermissions,
   })
+
+  const filtered = (permissionsQuery.data ?? []).filter(item => item.permissionCode.toLowerCase().replaceAll('_',' ').includes(search.trim().toLowerCase().replaceAll('_',' ')))
 
   const createMutation = useMutation({
     mutationFn: createPermission,
@@ -105,6 +108,7 @@ export function PermissionsPage() {
       <div className="panel">
         <div className="panel-section">
           <h2 className="section-title">Permission catalog</h2>
+          <input className="input" style={{maxWidth: 340, marginBottom: '1rem'}} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search permissions…" aria-label="Search permissions"/>
           {permissionsQuery.isLoading ? <LoadingBlock /> : null}
           {permissionsQuery.isError ? (
             <ErrorState
@@ -113,15 +117,14 @@ export function PermissionsPage() {
               onRetry={() => permissionsQuery.refetch()}
             />
           ) : null}
-          {permissionsQuery.isSuccess && permissionsQuery.data.length === 0 ? (
-            <EmptyState title="No permissions found" />
+          {permissionsQuery.isSuccess && filtered.length === 0 ? (
+            <EmptyState title="No matching permissions" />
           ) : null}
-          {permissionsQuery.isSuccess && permissionsQuery.data.length > 0 ? (
+          {permissionsQuery.isSuccess && filtered.length > 0 ? (
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
                     <th>Code</th>
                     <th>Created</th>
                     <th>Updated</th>
@@ -129,9 +132,8 @@ export function PermissionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {permissionsQuery.data.map((permission) => (
+                  {filtered.map((permission) => (
                     <tr key={permission.permissionId}>
-                      <td>{permission.permissionId}</td>
                       <td>{permission.permissionCode}</td>
                       <td>{formatDateTime(permission.createdAt)}</td>
                       <td>{formatDateTime(permission.updatedAt)}</td>

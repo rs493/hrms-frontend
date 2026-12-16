@@ -30,9 +30,6 @@ export function EmployeeAccountPanel({ employee }) {
   return (
     <div className="stack">
       <dl className="meta-list">
-        <dt>User ID</dt>
-        <dd>{employee.userId}</dd>
-
         <dt>Email</dt>
         <dd>{employee.email ?? '—'}</dd>
 

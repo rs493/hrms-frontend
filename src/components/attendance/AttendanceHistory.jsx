@@ -1,6 +1,7 @@
+import { usePaginatedQuery } from '../../hooks/usePaginatedQuery'
+import { PaginationControls } from '../../components/ui/PaginationControls'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { getEmployeeAttendance, getMyAttendance } from '../../api/attendanceApi'
+import { employeeAttendancePage, myAttendancePage } from '../../api/paginationApi'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
@@ -16,9 +17,9 @@ export function AttendanceHistory({ employeeId, self = false }) {
   const [to, setTo] = useState('')
   const [range, setRange] = useState({})
   const [error, setError] = useState('')
-  const query = useQuery({
+  const query = usePaginatedQuery({
     queryKey: ['attendance', self ? 'self' : 'employee', user.userId, self ? 'me' : employeeId, range],
-    queryFn: ({ signal }) => self ? getMyAttendance(range, signal) : getEmployeeAttendance(employeeId, range, signal),
+    queryFn: ({ page, size, signal }) => self ? myAttendancePage({ ...range, page, size }, signal) : employeeAttendancePage(employeeId, { ...range, page, size }, signal),
   })
   function submit(event) {
     event.preventDefault()
@@ -45,5 +46,6 @@ export function AttendanceHistory({ employeeId, self = false }) {
       <p className="hint">{range.from ? `Showing ${range.from} to ${range.to}, inclusive.` : 'Showing all recorded dates.'} Overtime is recorded time, not approved or payable overtime.</p>
     </div>
     {query.isLoading ? <LoadingBlock label="Loading attendance…" /> : query.isError ? <ErrorState title="Unable to load attendance" description={getErrorMessage(query.error)} onRetry={() => query.refetch()} /> : <AttendanceTable records={query.data} />}
+      <PaginationControls query={query} />
   </section>
 }

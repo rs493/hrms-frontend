@@ -15,6 +15,8 @@ export function RolePermissionsEditor({ role }) {
   const queryClient = useQueryClient()
   const { refreshSession } = useAuth()
   const protectedRole = role.roleName === "SUPER_ADMIN"
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
   const [draftIds, setDraftIds] = useState(null)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
@@ -33,6 +35,11 @@ export function RolePermissionsEditor({ role }) {
     draftIds ??
     rolePermissionsQuery.data?.map((permission) => permission.permissionId) ??
     []
+
+  const filtered = (allPermissionsQuery.data ?? []).filter(permission => {
+    const checked = selectedIds.includes(permission.permissionId)
+    return permission.permissionCode.toLowerCase().replaceAll('_',' ').includes(search.trim().toLowerCase().replaceAll('_',' ')) && (filter === 'all' || (filter === 'assigned' ? checked : !checked))
+  })
 
   const saveMutation = useMutation({
     mutationFn: () =>
@@ -77,42 +84,28 @@ export function RolePermissionsEditor({ role }) {
           <p className="hint" style={{ marginBottom: '1rem' }}>
             {protectedRole ? "SUPER_ADMIN permissions are managed by the system." : "Saving replaces the complete permission set for this role."}
           </p>
-          <div className="chip-list" style={{ marginBottom: '1.25rem' }}>
-            {(allPermissionsQuery.data ?? []).map((permission) => {
-              const checked = selectedIds.includes(permission.permissionId)
-              return (
-                <label
-                  key={permission.permissionId}
-                  className="badge badge-neutral"
-                  style={{ cursor: 'pointer' }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={protectedRole || saveMutation.isPending}
-                    onChange={() => {
-                      setDraftIds(
-                        checked
-                          ? selectedIds.filter(
-                              (item) => item !== permission.permissionId,
-                            )
-                          : [...selectedIds, permission.permissionId],
-                      )
-                    }}
-                    style={{ marginRight: '0.35rem' }}
-                  />
-                  {permission.permissionCode}
-                </label>
-              )
-            })}
+          <div className="toolbar">
+            <input className="input" style={{maxWidth:320}} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search permissions…" aria-label="Search permissions"/>
+            <select className="select" style={{maxWidth:200}} value={filter} onChange={event => setFilter(event.target.value)} aria-label="Filter permissions"><option value="all">All permissions</option><option value="assigned">Assigned</option><option value="unassigned">Unassigned</option></select>
+            <span className="hint">{selectedIds.length} selected in total</span>
           </div>
+          {filtered.length === 0 ? <p className="hint">No matching permissions.</p> : <div className="table-wrap"><table className="data-table"><thead><tr><th>Grant access</th><th>Permission</th><th>Code</th></tr></thead><tbody>
+            {filtered.map(permission => {
+              const checked = selectedIds.includes(permission.permissionId)
+              return <tr key={permission.permissionId}><td><input type="checkbox" aria-label={`Grant ${permission.permissionCode}`} checked={checked} disabled={protectedRole || saveMutation.isPending} onChange={() => { setSuccess(null); setDraftIds(checked ? selectedIds.filter(id => id !== permission.permissionId) : [...selectedIds, permission.permissionId]) }}/></td><td>{permission.permissionCode.toLowerCase().replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase())}</td><td><span className="hint">{permission.permissionCode}</span></td></tr>
+            })}
+          </tbody></table></div>}
+          <div className="inline-actions" style={{marginTop:'1rem'}}>
           <Button
+            type="button"
             loading={saveMutation.isPending}
             disabled={protectedRole || draftIds === null || !rolePermissionsQuery.isSuccess || !allPermissionsQuery.isSuccess}
             onClick={() => saveMutation.mutate()}
           >
             Save permissions
           </Button>
+          {!protectedRole && <Button type="button" variant="secondary" disabled={draftIds === null || saveMutation.isPending} onClick={() => setDraftIds(null)}>Reset changes</Button>}
+          </div>
         </div>
       </div>
     </>

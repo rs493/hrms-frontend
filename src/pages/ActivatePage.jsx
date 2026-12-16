@@ -1,3 +1,4 @@
+import { Brand } from '../components/ui/Brand'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { activateAccount } from '../api/onboardingApi'
@@ -66,9 +67,7 @@ export function ActivatePage() {
     <div className="auth-page">
       <div className="auth-card stack">
         <div>
-          <div className="brand" style={{ marginBottom: '1rem' }}>
-            <span className="brand-mark">HRMS</span>
-          </div>
+          <div style={{ marginBottom: '1rem' }}><Brand /></div>
           <h1>Activate account</h1>
           <p className="lead">
             Set a new password to finish activating your invited account.

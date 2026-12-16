@@ -1,3 +1,4 @@
+import { Brand } from '../components/ui/Brand'
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -83,10 +84,7 @@ export function AppLayout() {
           >
             Menu
           </button>
-          <div className="brand">
-            <span className="brand-mark">HRMS</span>
-            <span className="brand-sub">Workforce administration</span>
-          </div>
+          <Brand subtitle />
         </div>
         <div className="user-chip">
           <div className="details">

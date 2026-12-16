@@ -1,6 +1,10 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { listEmployees, getEmployee } from '../../api/employeeApi'
+import { EmployeePicker } from '../../components/employees/EmployeePicker'
+import { EmployeeAccountPanel } from '../../components/employees/EmployeeAccountPanel'
+import { Permissions } from '../../types/permission'
 import {
   useMutation,
   useQuery,
@@ -150,8 +154,8 @@ export function RolesPage() {
   return (
     <div>
       <PageHeader
-        title="Roles"
-        subtitle="System roles and user-role assignment. Permission mapping is managed per role."
+        title="Role Management"
+        subtitle="Manage system roles, employee access and role permissions."
       />
 
       {error && (
@@ -270,7 +274,6 @@ export function RolesPage() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>ID</th>
                       <th>Name</th>
                       <th>Created</th>
                       <th>Updated</th>
@@ -281,8 +284,6 @@ export function RolesPage() {
                   <tbody>
                     {rolesQuery.data.map(role => (
                       <tr key={role.roleId}>
-                        <td>{role.roleId}</td>
-
                         <td>
                           {formatRoleName(role.roleName)}
                         </td>
@@ -433,33 +434,39 @@ export function RolesPage() {
 
 function UserRolesPanel() {
   const { can } = useAuth()
+  const [employeeId, setEmployeeId] = useState('')
+  const allowed = can(Permissions.EMPLOYEE_VIEW) && can(Permissions.ROLE_MANAGE)
+  const employees = useQuery({
+    queryKey: ['employees'],
+    queryFn: listEmployees,
+    enabled: allowed,
+  })
+  const employee = useQuery({
+    queryKey: ['employee-account', 'role-assignment', Number(employeeId)],
+    queryFn: () => getEmployee(Number(employeeId)),
+    enabled: allowed && Boolean(employeeId),
+  })
 
   return (
     <div className="panel">
       <div className="panel-section stack">
-        <h2 className="section-title">
-          User role assignment
-        </h2>
-
-        <p className="hint">
-          Select an employee from Employee Management
-          to view and manage their assigned roles.
-        </p>
-
-        {can('EMPLOYEE_VIEW') && can('ROLE_MANAGE') ? (
-          <div className="inline-actions">
-            <Link
-              className="btn btn-secondary"
-              to="/employees"
-            >
-              Manage employee roles
-            </Link>
-          </div>
+        <h2 className="section-title">Manage employee access</h2>
+        <p className="hint">Search by employee name or employee code. The linked account is resolved automatically.</p>
+        {!allowed ? (
+          <Alert>Employee viewing and role management permissions are required.</Alert>
         ) : (
-          <Alert>
-            Employee viewing and role management permissions
-            are required to manage employee roles.
-          </Alert>
+          <>
+            <FormField label="Employee" htmlFor="role-employee">
+              <EmployeePicker id="role-employee" value={employeeId} onChange={setEmployeeId} query={employees} allowed={allowed} />
+            </FormField>
+            {employeeId && employee.isLoading && <LoadingBlock label="Loading linked account…" />}
+            {employeeId && employee.isError && <ErrorState title="Unable to load employee" description={getErrorMessage(employee.error)} onRetry={() => employee.refetch()} />}
+            {employeeId && employee.isSuccess && employee.data && (
+              <div className="role-account-summary">
+                <EmployeeAccountPanel key={employeeId} employee={employee.data} />
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

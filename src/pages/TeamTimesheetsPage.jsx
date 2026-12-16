@@ -1,6 +1,9 @@
+import { teamTimesheetsPage } from '../api/paginationApi'
+import { usePaginatedQuery } from '../hooks/usePaginatedQuery'
+import { PaginationControls } from '../components/ui/PaginationControls'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getPendingTeamTimesheets, reviewTimesheet } from '../api/timesheetApi'
+import { reviewTimesheet } from '../api/timesheetApi'
 import { getMyTeam } from '../api/employeeApi'
 import { useAuth } from '../auth/AuthContext'
 import { Permissions } from '../types/permission'
@@ -22,8 +25,8 @@ export function TeamTimesheetsPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [remarks, setRemarks] = useState('')
   const [message, setMessage] = useState(null)
-  const pending = useQuery({ queryKey: ['timesheets', 'team', user.userId],
-    queryFn: ({ signal }) => getPendingTeamTimesheets(signal), enabled: canReview })
+  const pending = usePaginatedQuery({ queryKey: ['timesheets', 'team', user.userId],
+    queryFn: ({ page, size, signal }) => teamTimesheetsPage({ page, size }, signal), enabled: canReview })
   const team = useQuery({ queryKey: ['timesheets-directory', user.userId], queryFn: getMyTeam,
     enabled: canReview && can(Permissions.TEAM_VIEW) })
   const employeeLabel = employeeId => {
@@ -71,6 +74,7 @@ export function TeamTimesheetsPage() {
       {pending.isLoading && <LoadingBlock label="Loading team timesheets…" />}
       {pending.isError && <ErrorState title="Unable to load team timesheets" description={getErrorMessage(pending.error)} onRetry={() => pending.refetch()} />}
       {pending.isSuccess && <TimesheetTable records={pending.data} employeeLabel={employeeLabel} actionLabel="Review" canAct={item => item.status === 'PENDING'} onAction={canReview ? select : undefined} busy={busy} />}
+      <PaginationControls query={pending} disabled={busy || !!selected} />
     </div></section>
   </div>
 }
